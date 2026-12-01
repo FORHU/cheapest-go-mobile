@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.4.0...cheapest_go_mobile-v1.5.0) (2026-12-01)
+
+
+### Features
+
+* implement hotel results view and associated travel catalog data layer ([eb57d23](https://github.com/FORHU/cheapest-go-mobile/commit/eb57d239a5ad5fe5e2fe17428155eb5d84365428))
+* implement hotel results view and associated travel catalog data… ([85fe4ba](https://github.com/FORHU/cheapest-go-mobile/commit/85fe4bae2e492daffe27bf046f85055c82a2a338))
+
+
+### Bug Fixes
+
+* white quick-pick chips, launcher clearance, supplier timeout ([3cea42e](https://github.com/FORHU/cheapest-go-mobile/commit/3cea42e6d87fafeb9da746bb994ce3daeb5065a3))
+* white quick-pick chips, launcher clearance, supplier timeout ([03d3d71](https://github.com/FORHU/cheapest-go-mobile/commit/03d3d718119526f537fd8549804a956b1cdde8c1))
+
 ## [1.4.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.3.0...cheapest_go_mobile-v1.4.0) (2026-11-27)
 
 
