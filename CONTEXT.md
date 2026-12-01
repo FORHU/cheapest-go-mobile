@@ -71,6 +71,17 @@ A shared vocabulary for this codebase. Definitions only — no implementation de
 
 ## Access
 
+- **On Sale** — whether a finished part of the app is offered to the people who install it.
+  Built and on sale are different states, and the gap between them is where something waits
+  while the commercial side catches up: it works, it is tested, and no customer can reach it.
+  Golf is there now — present on a staging build, with no way in at all on a release build.
+  Decided by which build this is, never by who is holding the phone, so it cannot disagree
+  with the binary it is running in.
+  _Avoid_: "disabled", "coming soon" — the surface is absent, not refused. A greyed-out tab
+  advertises exactly what hiding it is for.
+  _Avoid_: confusing it with the **Gate**. The gate asks who you are; this asks whether we
+  are selling the thing at all.
+
 - **Gate** — the rule that nothing but the **Open Screens** is reachable without an account.
   A property of the app, not of any one screen: there is no signed-out browsing on mobile, so
   every screen below the gate may assume a user. This is the one place mobile deliberately

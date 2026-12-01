@@ -6,6 +6,7 @@ import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/app/router/auth_gate.dart';
 import 'package:cheapest_go_mobile/app/startup.dart';
 import 'package:cheapest_go_mobile/app/support_chat.dart';
+import 'package:cheapest_go_mobile/shared/flags/features.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/app/router/v2_bottom_nav.dart';
 import 'package:cheapest_go_mobile/features/onboarding/stores/onboarding_store.dart';
@@ -102,7 +103,15 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
         // The same hotel and golf lists, opened as pages from Home, the airport
         // hub, checkout and trips.
         GoRoute(path: '/hotels', builder: (_, _) => const Scaffold(body: HotelResultsView())),
-        GoRoute(path: '/golf', builder: (_, _) => const Scaffold(body: GolfView())),
+        // Closed where golf is not on sale, the way the segment and the Stay & Play half are.
+        // Hiding the ways in only stops people finding it; this is what stops a deep link, a
+        // notification or an old bookmark reaching it. Home rather than an error, because on
+        // these builds the page is not missing — it was never offered.
+        GoRoute(
+          path: '/golf',
+          redirect: (_, _) => golfVisible ? null : '/',
+          builder: (_, _) => const Scaffold(body: GolfView()),
+        ),
         GoRoute(
           path: '/profile',
           builder: (context, _) => ListenableBuilder(

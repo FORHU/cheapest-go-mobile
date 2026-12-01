@@ -3,6 +3,7 @@ import 'package:cheapest_go_mobile/features/golf/views/golf_view.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/hotel_results_view.dart';
 import 'package:cheapest_go_mobile/shared/components/ui_kit.dart';
+import 'package:cheapest_go_mobile/shared/flags/features.dart';
 
 /// The Stay & Play tab: hotels and golf near the arrival airport, side by side
 /// behind one Hotels | Golf switch. Composes the two features, so it lives in
@@ -18,12 +19,19 @@ class StayPlayView extends StatefulWidget {
 }
 
 class _StayPlayViewState extends State<StayPlayView> {
-  late int _tab = widget.initialTab;
+  /// Hotels unless golf is on sale and golf was asked for.
+  ///
+  /// `/stay?tab=golf` is a real link people and notifications hold, and it arrives as
+  /// `initialTab: 1`. Without this it would still open the golf half on a build that shows no
+  /// way to get there — the switch would be gone and golf on screen regardless.
+  int _wanted(int tab) => golfVisible ? tab : 0;
+
+  late int _tab = _wanted(widget.initialTab);
 
   @override
   void didUpdateWidget(StayPlayView old) {
     super.didUpdateWidget(old);
-    if (old.initialTab != widget.initialTab) _tab = widget.initialTab;
+    if (old.initialTab != widget.initialTab) _tab = _wanted(widget.initialTab);
   }
 
   @override
@@ -39,11 +47,15 @@ class _StayPlayViewState extends State<StayPlayView> {
               children: [
                 Text(AppLocalizations.of(context)!.mobile_nav_stayAndPlay, style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 26)),
                 const SizedBox(height: 12),
-                SegmentedTabs(
-                  labels: const ['Hotels', 'Golf'],
-                  selected: _tab,
-                  onChanged: (i) => setState(() => _tab = i),
-                ),
+                // Only the switch goes, not the screen: without golf this is the hotel list
+                // near the arrival airport, which stands on its own. A one-sided switch is
+                // worse than none — it reads as a control that has stopped working.
+                if (golfVisible)
+                  SegmentedTabs(
+                    labels: const ['Hotels', 'Golf'],
+                    selected: _tab,
+                    onChanged: (i) => setState(() => _tab = i),
+                  ),
               ],
             ),
           ),
