@@ -61,6 +61,10 @@ class ApiTravelCatalog implements TravelCatalog {
   final Map<String, FlightOffer> _flightById = {};
   final Set<String> _offlineKeys = {};
 
+  /// Searches whose answer was only the first supplier round, and how long to wait before
+  /// asking again for the whole of it. Cleared as soon as a complete answer arrives.
+  final Map<String, Duration> _completionDue = {};
+
   Future<SharedPreferences> _getPrefs() async => _prefs ??= await SharedPreferences.getInstance();
 
   @override
@@ -100,6 +104,9 @@ class ApiTravelCatalog implements TravelCatalog {
 
   @override
   bool isOfflineData(String key) => _offlineKeys.contains(key);
+
+  @override
+  Duration? completionDue(String key) => _completionDue[key];
 
   static String _formatDate(DateTime d) {
     final y = d.year.toString().padLeft(4, '0');
@@ -193,7 +200,24 @@ class ApiTravelCatalog implements TravelCatalog {
       _hotelsByAirport[key] = list;
       _offlineKeys.remove(key);
 
-      if (list.isNotEmpty) {
+      // The first of several supplier rounds, with the rest still being collected.
+      //
+      // A city is more hotel codes than the supplier takes in one request, so api-v2 can answer
+      // after the first round and finish the others behind the response — about a third of the
+      // stays in about a third of the time. It is not an error and it is not a truncated
+      // answer: asking the supplier again would be wrong. Asking *us* again after
+      // `retryAfterMs` is right, and is served from cache.
+      final partial = res is Map<String, dynamic> && res['partial'] == true;
+      if (partial) {
+        final ms = (res['retryAfterMs'] as num?)?.toInt() ?? 6000;
+        _completionDue[key] = Duration(milliseconds: ms);
+      } else {
+        _completionDue.remove(key);
+      }
+
+      // A partial answer is never kept for offline. It would become this city's saved snapshot
+      // — a third of it, with nothing to say so — and be served back on the next flight mode.
+      if (list.isNotEmpty && !partial) {
         // Persist to local disk cache for offline access. Only a real answer is worth keeping:
         // caching an empty one would serve "nothing here" back after the supplier recovers.
         final prefs = await _getPrefs();

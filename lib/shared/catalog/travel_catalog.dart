@@ -557,6 +557,14 @@ abstract class TravelCatalog {
 
   /// Returns true if results for [key] were served from offline cached storage.
   bool isOfflineData(String key);
+
+  /// How long to wait before asking again, when the answer for [key] was only the first
+  /// supplier round and the rest is still being collected. Null when the answer is whole.
+  ///
+  /// Neither an error nor [isOfflineData]: the stays already shown are live and bookable,
+  /// there are simply more arriving. Asking again goes to our own cache, never back to the
+  /// supplier — which is the whole point, and why this is a wait rather than a retry.
+  Duration? completionDue(String key);
 }
 
 class MockTravelCatalog implements TravelCatalog {
@@ -598,6 +606,10 @@ class MockTravelCatalog implements TravelCatalog {
 
   @override
   bool isOfflineData(String key) => false;
+
+  @override
+  /// Fixtures arrive whole; there is no second round to wait for.
+  Duration? completionDue(String key) => null;
 
   @override
   List<Airport> airports() => _airports;
@@ -775,6 +787,9 @@ class DefaultTravelCatalog implements TravelCatalog {
 
   @override
   bool isOfflineData(String key) => delegate.isOfflineData(key);
+
+  @override
+  Duration? completionDue(String key) => delegate.completionDue(key);
 }
 
 /// The catalogue the app reads from.
