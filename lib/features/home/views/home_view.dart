@@ -5,6 +5,7 @@ import 'package:cheapest_go_mobile/app/router/v2_bottom_nav.dart';
 import 'package:cheapest_go_mobile/features/home/components/stage_chrome.dart';
 import 'package:cheapest_go_mobile/features/home/components/step_search.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
+import 'package:cheapest_go_mobile/shared/flags/features.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_scale.dart';
@@ -29,6 +30,12 @@ class HomeView extends StatefulWidget {
 
 /// The faces of the one visible Stage, in V2's order.
 enum _Face { stays, flights, golf }
+
+/// The faces this build offers. Golf is built but not on sale in production — see
+/// `golfVisible`. Dropped from the segments rather than disabled: a tab that cannot be
+/// pressed invites the question the hiding exists to avoid.
+List<_Face> get _faces =>
+    golfVisible ? _Face.values : _Face.values.where((f) => f != _Face.golf).toList();
 
 class _HomeViewState extends State<HomeView> {
     _Face _face = _Face.stays;
@@ -235,7 +242,7 @@ class _Tabs extends StatelessWidget {
                 child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                        for (final f in _Face.values)
+                        for (final f in _faces)
                             _Tab(
                                 // V2's own keys, which were already translated and simply not
                                 // read here. In an app that opens in Korean the three English
