@@ -10,6 +10,8 @@ import 'package:cheapest_go_mobile/shared/lib/http.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  _partialSuite();
+
   group('ApiTravelCatalog - Online Search & Parsing', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
@@ -622,6 +624,82 @@ void main() {
       ]);
 
       expect(hotel!.rooms.single.images, ['https://cdn.test/triple-1.jpg']);
+    });
+  });
+}
+
+/// A first-round answer, and what the app owes it.
+///
+/// api-v2 can answer a city after the first of several supplier rounds — roughly a third of
+/// the stays in roughly a third of the time — and finish the rest behind the response. The
+/// answer says so with `partial` and `retryAfterMs`. Two things follow, and both are easy to
+/// get wrong in ways nobody would see: the app has to know to come back, and it must not file
+/// a third of a city away as that city's offline snapshot.
+void _partialSuite() {
+  group('a partial answer', () {
+    Map<String, dynamic> body({required bool partial}) => {
+          'data': [
+            {
+              'hotelId': 'h1',
+              'name': 'First Round Inn',
+              'city': 'Manila',
+              'lat': 14.55,
+              'lng': 121.02,
+              'roomTypes': [
+                {'offerId': 'o1', 'roomName': 'Queen', 'price': 2000},
+              ],
+            },
+          ],
+          if (partial) ...{'partial': true, 'retryAfterMs': 4000},
+        };
+
+    test('is reported as still collecting, with how long to wait', () async {
+      SharedPreferences.setMockInitialValues({});
+      final catalog = ApiTravelCatalog(
+        client: HttpClientAdapter(
+          client: MockClient((_) async => http_pkg.Response(
+              jsonEncode(body(partial: true)), 200,
+              headers: {'content-type': 'application/json'})),
+        ),
+      );
+
+      await catalog.fetchHotels('MNL', at: null);
+
+      expect(catalog.completionDue('MNL'), const Duration(milliseconds: 4000));
+    });
+
+    test('a whole answer is not', () async {
+      SharedPreferences.setMockInitialValues({});
+      final catalog = ApiTravelCatalog(
+        client: HttpClientAdapter(
+          client: MockClient((_) async => http_pkg.Response(
+              jsonEncode(body(partial: false)), 200,
+              headers: {'content-type': 'application/json'})),
+        ),
+      );
+
+      await catalog.fetchHotels('MNL', at: null);
+
+      expect(catalog.completionDue('MNL'), isNull);
+    });
+
+    /// The one that would be invisible: a third of Manila, saved, and served back whole the
+    /// next time the handset is offline — with nothing on screen to say it is a third.
+    test('is never kept as the offline snapshot', () async {
+      SharedPreferences.setMockInitialValues({});
+      final catalog = ApiTravelCatalog(
+        client: HttpClientAdapter(
+          client: MockClient((_) async => http_pkg.Response(
+              jsonEncode(body(partial: true)), 200,
+              headers: {'content-type': 'application/json'})),
+        ),
+      );
+
+      await catalog.fetchHotels('MNL', at: null);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('cheapestgo_cache_hotels_MNL'), isNull,
+          reason: 'only a complete answer is worth remembering offline');
     });
   });
 }

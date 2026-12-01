@@ -99,6 +99,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             )
             .then((_) {
                 if (mounted) setState(() => _loading = false);
+                _collectTheRest(s);
             })
             .catchError((_) {
                 // Asked and could not be told, which is a different answer from "none here".
@@ -109,6 +110,42 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                     });
                 }
             });
+    }
+
+    /// The stays that were still being collected when the first answer came back.
+    ///
+    /// api-v2 can answer a city after the first of several supplier rounds — about a third of
+    /// the stays, in about a third of the time — and finish the rest behind the response. It
+    /// says so with `completionDue`, and the only thing owed here is to ask once more when
+    /// that time is up. The second ask is served from the server's cache, so it costs the
+    /// supplier nothing and returns in a fraction of a second.
+    ///
+    /// Deliberately quiet: no spinner, no jump. The stays already on screen are live and
+    /// bookable, and the rest simply appear beneath them. Putting the screen back into a
+    /// loading state would throw away the speed this exists to buy.
+    ///
+    /// Only one attempt. If the completion is still not ready, the person is looking at a
+    /// real, usable answer — and a filter change or a pull refreshes it anyway.
+    Future<void> _collectTheRest(TripSearchStore s) async {
+        final due = widget.catalog.completionDue(_searchKey);
+        if (due == null) return;
+
+        await Future<void>.delayed(due);
+        if (!mounted) return;
+
+        final before = _all.length;
+        await widget.catalog.fetchHotels(
+            s.airportCode,
+            checkIn:  s.checkIn,
+            checkOut: s.checkOut,
+            adults:   s.adults,
+            at:       s.destination,
+        ).catchError((_) => <Hotel>[]);
+        if (!mounted) return;
+
+        // Rebuilt from the catalogue, as the first answer was — `_all` reads through to it.
+        setState(() {});
+        debugPrint('[stays] completion collected: $before -> ${_all.length}');
     }
 
     /// Which search these results belong to: the destination a person chose, or the airport
