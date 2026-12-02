@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.6.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.5.0...cheapest_go_mobile-v1.6.0) (2026-12-02)
+
+
+### Features
+
+* add golf feature and hide in release builds via environment con… ([87355dc](https://github.com/FORHU/cheapest-go-mobile/commit/87355dc2bb6e5a8d28fd749de71b1bf3c548a587))
+* add golf feature and hide in release builds via environment configuration ([522f045](https://github.com/FORHU/cheapest-go-mobile/commit/522f045d3d6efddf620c2c80d20e4f2446ddf1b0))
+* add nearby explorer component and hotel detail/checkout views ([0b922d6](https://github.com/FORHU/cheapest-go-mobile/commit/0b922d66b308804f1c8612440a25772e47b00a26))
+* add nearby explorer component and hotel detail/checkout views ([7bbd8f9](https://github.com/FORHU/cheapest-go-mobile/commit/7bbd8f95e40df0b7531b185493dd57a92dde2dd2))
+* add support chat, tips overlay, and bottom bar chrome management ([7b596de](https://github.com/FORHU/cheapest-go-mobile/commit/7b596de6fb0060d4c8c70550e8c8060c48eda1a0))
+
 ## [1.5.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.4.0...cheapest_go_mobile-v1.5.0) (2026-12-01)
 
 
