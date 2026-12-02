@@ -124,7 +124,12 @@ class _StatusBody extends StatelessWidget {
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                    _Quiet(t.checkout_supplierDown_description, palette: p),
+                    // Its own string, not the checkout's. This screen is reached only once a
+                    // booking exists, so a failure here is a status read that did not land —
+                    // telling somebody who has already paid that their rate was taken and to
+                    // pick another room, which is what the checkout's copy now says, would be
+                    // nonsense.
+                    _Quiet(t.checkout_bookingPage_statusUnavailable, palette: p),
                     _GradientButton(label: t.checkout_bookingPage_refresh, onPressed: status.refresh),
                 ],
             );
