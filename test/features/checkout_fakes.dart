@@ -48,8 +48,11 @@ Map<String, dynamic> prebookBody({
     };
 
 class FakeCheckoutApi extends CheckoutApi {
-    FakeCheckoutApi({Map<String, dynamic>? prebook, Map<String, dynamic>? confirm})
-        : _prebook = prebook ?? prebookBody(),
+    FakeCheckoutApi({
+        Map<String, dynamic>? prebook,
+        Map<String, dynamic>? confirm,
+        this.prebookError,
+    })  : _prebook = prebook ?? prebookBody(),
           _confirm = confirm ??
               {
                   'success': true,
@@ -65,6 +68,10 @@ class FakeCheckoutApi extends CheckoutApi {
     /// The bodies the screen sent, for the figures and the guest it put in them.
     final sent = <String, Map<String, dynamic>>{};
 
+    /// Thrown instead of answering a prebook — the supplier refusing to valuate a rate it is
+    /// still advertising, which is a 503 from api-v2 and the common way a checkout dead-ends.
+    final Object? prebookError;
+
     @override
     Future<PrebookQuote> prebook({
         required String offerId,
@@ -75,6 +82,7 @@ class FakeCheckoutApi extends CheckoutApi {
         num? expectedTotal,
     }) async {
         calls.add('prebook:$offerId');
+        if (prebookError != null) throw prebookError!;
         sent['prebook'] = {
             'currency': currency,
             'roomName': roomName,

@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:cheapest_go_mobile/features/hotels/components/nearby_icons.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/nearby_map.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
+import 'package:cheapest_go_mobile/shared/lib/env.dart';
 import 'package:cheapest_go_mobile/shared/search/nearby_api.dart';
 
 /// What is around the property: the places, filtered by what they are. See #40.
@@ -214,12 +217,16 @@ class _PlaceCard extends StatelessWidget {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                    // The place's own photo, with the category icon behind it rather than
+                    // instead of it. Google's photo references expire and the proxy can come
+                    // back empty, so the icon stays as the floor — it just no longer stands
+                    // in for every place that does have a picture.
                     SizedBox(
                         height: 96,
                         width: double.infinity,
                         child: ColoredBox(
                             color: skin.imageBg,
-                            child: Icon(iconForPoi(place.category), size: 26, color: skin.muted),
+                            child: _PoiPhoto(place: place, skin: skin),
                         ),
                     ),
                     Padding(
@@ -319,6 +326,88 @@ class _Filter extends StatelessWidget {
                     ),
                 ),
             ),
+        );
+    }
+}
+
+/// A place's photograph, falling back to its category icon.
+///
+/// Three things can leave a card with no picture and all of them are ordinary: Google gave no
+/// photo reference, the reference has expired, or the proxy could not reach it. None of those
+/// is worth an error state on a browsing card, so each one lands on the icon that used to be
+/// there unconditionally.
+class _PoiPhoto extends StatelessWidget {
+    const _PoiPhoto({required this.place, required this.skin});
+
+    final NearbyPlace place;
+    final StaySkin skin;
+
+    @override
+    Widget build(BuildContext context) {
+        final uri = place.photoUri(env.webApiUrl);
+        final icon = Center(
+            child: Icon(iconForPoi(place.category), size: 26, color: skin.muted),
+        );
+        if (uri == null) return icon;
+
+        final photo = Image.network(
+            uri.toString(),
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: 96,
+            // The icon holds the space while the photo arrives, so a row of cards does not
+            // change height as each one lands.
+            loadingBuilder: (context, child, progress) => progress == null ? child : icon,
+            errorBuilder: (context, _, _) => icon,
+        );
+
+        // The credit rides on the photo and goes wherever it goes. Required: Google's terms
+        // ask for the author to be named and for the viewer to be able to open the original,
+        // and `photoUri` already refuses to hand back a photo without a name to put here.
+        return Stack(
+            fit: StackFit.expand,
+            children: [
+                photo,
+                Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    // Tapping the credit opens the place on Google Maps, which is the other
+                    // half of what is required: naming the author is not enough on its own if
+                    // the original cannot be reached. It sits on the credit rather than on the
+                    // card, which already means "show me this one on the map".
+                    child: GestureDetector(
+                        onTap: () {
+                            final maps = place.mapsUri;
+                            if (maps == null) return;
+                            unawaited(launchUrl(Uri.parse(maps), mode: LaunchMode.externalApplication));
+                        },
+                        child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0x00000000), Color(0x99000000)],
+                            ),
+                        ),
+                        child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 10, 8, 5),
+                            child: Text(
+                                '${place.photoCredit} · Google',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    height: 1.1,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w500,
+                                ),
+                            ),
+                        ),
+                        ),
+                    ),
+                ),
+            ],
         );
     }
 }

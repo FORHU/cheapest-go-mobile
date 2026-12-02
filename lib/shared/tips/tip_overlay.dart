@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:cheapest_go_mobile/shared/stores/app_chrome.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_store.dart';
@@ -93,8 +94,27 @@ class _TipScopeState extends State<TipScope> {
       if (!mounted || !tipStore.shouldShow(tip.anchorId)) return;
       // Gone again during the pause — the traveller moved on. Its turn is kept.
       if (TipAnchorRegistry.rectOf(tip.anchorId) == null) return;
-      setState(() => _visible = true);
+      _setVisible(true);
     });
+  }
+
+  /// Shows or hides the card, and tells the support launcher to step aside while it is up.
+  ///
+  /// The launcher counts the sheets and dialogs over it through `PopupTracker`, which watches
+  /// for a `PopupRoute`. A tip is not one — it is drawn inline over the page rather than
+  /// pushed — so nothing counted it, and the launcher floated over the card's own buttons.
+  /// Counted here instead, where the card actually appears and goes.
+  void _setVisible(bool visible) {
+    if (_visible == visible) return;
+    setState(() => _visible = visible);
+    _countPopup(visible ? 1 : -1);
+  }
+
+  /// Never below zero, matching `PopupTracker`: a stray decrement would hide the launcher for
+  /// the rest of the session.
+  static void _countPopup(int by) {
+    final next = popupsShowing.value + by;
+    popupsShowing.value = next < 0 ? 0 : next;
   }
 
   /// An anchor appeared or went. If this Tip is still waiting for its own, try again.
@@ -107,18 +127,20 @@ class _TipScopeState extends State<TipScope> {
   void _dismiss() {
     final tip = widget.tip;
     if (tip == null) return;
-    setState(() => _visible = false);
+    _setVisible(false);
     tipStore.markShown(tip.anchorId);
   }
 
   /// Ends the walkthrough. Not this card — all of it.
   void _refuse() {
-    setState(() => _visible = false);
+    _setVisible(false);
     tipStore.endTutorial();
   }
 
   @override
   void dispose() {
+    // Torn down while up — a route popped under it. The launcher must not stay hidden.
+    if (_visible) _countPopup(-1);
     TipAnchorRegistry.revision.removeListener(_onAnchorsChanged);
     tipStore.removeListener(_onAnchorsChanged);
     _wait?.cancel();

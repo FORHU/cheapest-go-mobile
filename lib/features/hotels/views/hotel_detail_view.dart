@@ -7,6 +7,8 @@ import 'package:cheapest_go_mobile/features/hotels/components/property_descripti
 import 'package:cheapest_go_mobile/features/hotels/components/property_hero.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/room_selection.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
+import 'package:cheapest_go_mobile/features/hotels/lib/checkout_route.dart';
+import 'package:cheapest_go_mobile/shared/components/reports_bottom_bar.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_overlay.dart';
@@ -152,14 +154,21 @@ class _HotelDetailViewState extends State<HotelDetailView> {
                             const SizedBox(height: 120),
                         ],
                     ),
+                    // Reported, because this screen is pushed outside the shell and the
+                    // support launcher would otherwise float at its no-bar height — on top of
+                    // the Reserve button.
                     bottomNavigationBar: selected == null
                         ? null
-                        : _CheckoutBar(
-                            offer: selected,
-                            currency: currency,
-                            nights: tripSearchStore.nights,
-                            onReserve: () => context.push(
-                                '/checkout?hotel=${hotel.id}&room=${selected.offerId}',
+                        : ReportsBottomBar(
+                            child: _CheckoutBar(
+                                offer: selected,
+                                currency: currency,
+                                nights: tripSearchStore.nights,
+                                // Built by `checkoutRoute`, which encodes both ids — see the
+                                // note there on the `#` in a TravelgateX offer id.
+                                onReserve: () => context.push(
+                                    checkoutRoute(hotelId: hotel.id, offerId: selected.offerId),
+                                ),
                             ),
                         ),
                 );
