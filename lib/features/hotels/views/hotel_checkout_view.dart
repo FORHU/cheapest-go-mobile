@@ -10,6 +10,7 @@ import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_overlay.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
+import 'package:cheapest_go_mobile/shared/components/reports_bottom_bar.dart';
 import 'package:cheapest_go_mobile/shared/lib/env.dart';
 import 'package:cheapest_go_mobile/shared/lib/receipt_url.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
@@ -116,6 +117,23 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     bool _busy = false;
     String? _failure;
 
+    /// A prebook is in flight and the rate is not confirmed yet.
+    ///
+    /// Separate from [_busy], which disables the action bar during a step the traveller
+    /// started. This one runs before they have done anything at all.
+    bool _quoting = false;
+
+    /// The chosen offer was not in the catalogue, so no rate was ever asked for.
+    ///
+    /// Told apart from a refusal because the two want different words and different ways out.
+    bool _rateGone = false;
+
+    /// Whether the one automatic prebook has been asked for yet.
+    ///
+    /// Guards [_maybeConfirmRate], which `build` calls and which must therefore fire once
+    /// rather than once per frame.
+    bool _quoteRequested = false;
+
     @override
     void initState() {
         super.initState();
@@ -156,8 +174,105 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
         return null;
     }
 
-    /// Locks the rate and moves to payment. The quote's own figure is what is shown from here
-    /// on, including when the supplier has moved it.
+    /// Asks for the rate once, as soon as there is somebody who could book it.
+    ///
+    /// Driven from `build` rather than `initState` because signing in is something that
+    /// happens *on* this screen: the guest is re-read every build, and the moment it says
+    /// somebody is there, the rate is worth locking.
+    ///
+    /// Signed out, nothing is asked at all. A quote is a live call to the supplier and a
+    /// signed-out traveller cannot complete a booking anyway, so spending one on them was
+    /// settled against before this — see the sign-in check in [_toPayment], and the test that
+    /// holds `api.calls` empty. The form stays on screen for them, as it was.
+    void _maybeConfirmRate() {
+        if (_quoteRequested || !widget.guest().signedIn || _offer == null) return;
+        _quoteRequested = true;
+        // Set here, not in the callback, so the build that triggers this already draws the
+        // waiting state instead of flashing a form or a refusal it knows nothing about yet.
+        _quoting = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _confirmRate());
+    }
+
+    /// Locks the rate, on arrival rather than on submit.
+    ///
+    /// The supplier is the only thing that knows whether a room can actually be booked. A
+    /// property page can list a room, priced and live, for a night the supplier will then
+    /// refuse to valuate — its own search and its own quote disagree, and only the quote is
+    /// binding. The refusal takes the better part of half a minute to arrive.
+    ///
+    /// This used to run from [_toPayment], after the form validated, so every traveller typed
+    /// out a name, an email and a phone number before finding out — and on a refused rate,
+    /// typed them for nothing. The form waits for this instead, which is the reasoning the
+    /// sign-in check in [_toPayment] already follows, applied one step earlier.
+    ///
+    /// Not gated on being signed in. A quote is not a booking and api-v2 asks for no account
+    /// to make one; asking in the other order would have somebody sign in only to learn the
+    /// room was never available.
+    Future<void> _confirmRate() async {
+        // A missing offer is a different thing from a refused one and must not be dressed as
+        // it: nothing was asked of the supplier, so "it would not confirm the rate" would be
+        // untrue and the retry beside it would have nothing to retry. The rate is simply not
+        // in the catalogue — stale, or a link held too long — and the way on is another room.
+        final offer = _offer;
+        if (offer == null) {
+            setState(() => _rateGone = true);
+            return;
+        }
+
+        setState(() {
+            _quoting = true;
+            _failure = null;
+        });
+
+        try {
+            final quote = await _quoteFor(offer);
+            if (!mounted) return;
+            setState(() {
+                _quote = quote;
+                _quoting = false;
+            });
+        } catch (error) {
+            if (!mounted) return;
+            setState(() {
+                _quoting = false;
+                _failure = _readable(error);
+            });
+        }
+    }
+
+    /// The prebook call itself, apart from the state it moves so the two read separately.
+    Future<PrebookQuote> _quoteFor(Offer offer) {
+        // The currency the traveller is shopping in, not the supplier's: api-v2 converts
+        // and prices in it, and the figure it answers with is the one that gets charged.
+        //
+        // `expectedTotal` has to be in that same currency. api-v2 compares it against its
+        // own converted total — "the same kind of number", as its comment puts it — so
+        // sending the supplier's figure made every booking look like a price rise: the
+        // payment step announced "₩123 → ₩164,129" on a rate that had not moved (#74).
+        //
+        // Sent only when the conversion actually happened. `convertForDisplay` hands back
+        // the source currency when live rates are missing, and a dollar amount offered as
+        // the expected won total is worse than not answering: it would invent the same
+        // false alarm this is here to stop.
+        final shown = exchangeRates.convertForDisplay(
+            offer.stayTotal,
+            offer.currency,
+            uiSettingsStore.displayCurrency,
+        );
+        final expected =
+            shown.currency == uiSettingsStore.displayCurrency ? shown.amount : null;
+
+        return checkoutApi.prebook(
+            offerId: offer.offerId,
+            currency: uiSettingsStore.displayCurrency,
+            roomName: _room?.name,
+            adults: tripSearchStore.adults,
+            expectedTotal: expected,
+        );
+    }
+
+    /// Moves to payment. The quote's own figure is what is shown from here on, including when
+    /// the supplier has moved it.
     Future<void> _toPayment() async {
         if (!(_form.currentState?.validate() ?? false)) return;
 
@@ -169,56 +284,11 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
             return;
         }
 
-        setState(() {
-            _busy = true;
-            _failure = null;
-        });
+        // The rate was locked on arrival, and without a quote the action bar offers no step
+        // to take. This is the belt to that pair of braces.
+        if (_quote == null) return;
 
-        try {
-            final offer = _offer;
-            if (offer == null) throw StateError('That rate is no longer on sale.');
-
-            // The currency the traveller is shopping in, not the supplier's: api-v2 converts
-            // and prices in it, and the figure it answers with is the one that gets charged.
-            //
-            // `expectedTotal` has to be in that same currency. api-v2 compares it against its
-            // own converted total — "the same kind of number", as its comment puts it — so
-            // sending the supplier's figure made every booking look like a price rise: the
-            // payment step announced "₩123 → ₩164,129" on a rate that had not moved (#74).
-            //
-            // Sent only when the conversion actually happened. `convertForDisplay` hands back
-            // the source currency when live rates are missing, and a dollar amount offered as
-            // the expected won total is worse than not answering: it would invent the same
-            // false alarm this is here to stop.
-            final shown = exchangeRates.convertForDisplay(
-                offer.stayTotal,
-                offer.currency,
-                uiSettingsStore.displayCurrency,
-            );
-            final expected =
-                shown.currency == uiSettingsStore.displayCurrency ? shown.amount : null;
-
-            final quote = await checkoutApi.prebook(
-                offerId: offer.offerId,
-                currency: uiSettingsStore.displayCurrency,
-                roomName: _room?.name,
-                adults: tripSearchStore.adults,
-                expectedTotal: expected,
-            );
-
-            if (!mounted) return;
-            setState(() {
-                _quote = quote;
-                _step = _Step.payment;
-                _busy = false;
-            });
-        } catch (error) {
-            if (!mounted) return;
-            setState(() {
-                _busy = false;
-                _failure = _readable(error);
-            });
-        }
+        setState(() => _step = _Step.payment);
     }
 
     /// Takes the card, then books.
@@ -359,6 +429,8 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
         final skin = StaySkin.of(context);
         final hotel = _hotel;
 
+        _maybeConfirmRate();
+
         // Only on the payment step, and only once there is a price to talk about. See #62.
         return TipScope(
             tip: _step == _Step.payment ? tipFor(t, TipAnchors.hotelCheckout) : null,
@@ -404,28 +476,43 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                         },
                     ],
                 ),
+            // Reported for the same reason as the property page's bar: the checkout is pushed
+            // outside the shell, so without this the support launcher floats at its no-bar
+            // height and covers the button that pays.
             bottomNavigationBar: hotel == null || _step == _Step.confirmed
                 ? null
-                : TipAnchor(
+                : ReportsBottomBar(
+                    child: TipAnchor(
                     id: TipAnchors.hotelCheckout,
                     child: _Action(
                     // api-v2's figure, fee included — nothing is billed above it. Without one
                     // there is no price to name and nothing to press: the notice above says
                     // why, and the bar does not offer to charge a number nobody has.
                     label: _step == _Step.details
-                        ? t.checkout_continueToPayment
+                        ? _quote == null && widget.guest().signedIn
+                            ? t.checkout_confirmingFinalPrice
+                            : t.checkout_continueToPayment
                         : _quote?.display == null
                             ? t.checkout_confirmingFinalPrice
                             : t.checkout_payNow(formatMoney(
                                 _quote!.display!.chargedTotal,
                                 _quote!.display!.currency,
                             )),
-                    busy: _busy,
+                    busy: _busy || _quoting,
+                    // On the details step the rate has to be locked before there is a step to
+                    // take: until it is there is no price, and on a refusal there never will
+                    // be. Either way the bar says so rather than offering to continue.
+                    //
+                    // Signed out is the exception and stays live: no rate was asked for, and
+                    // this is how somebody reaches the sign-in prompt [_toPayment] shows.
                     onPressed: _step == _Step.details
-                        ? _toPayment
+                        ? _quote == null && widget.guest().signedIn
+                            ? null
+                            : _toPayment
                         : _quote?.display == null
                             ? null
                             : _pay,
+                ),
                 ),
                 ),
             ),
@@ -433,20 +520,36 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     }
 
     Widget _details(AppLocalizations t, StaySkin skin) {
+        // Nothing worth filling in until the supplier confirms the rate, and nothing worth
+        // filling in at all if it will not. See [_confirmRate].
+        //
+        // Only for somebody signed in, because only for them was a rate ever asked for. A
+        // signed-out traveller gets the form and the banner exactly as before: they are
+        // stopped at [_toPayment] regardless, and no supplier call was spent on them.
+        if (widget.guest().signedIn && (_quoting || _quote == null)) {
+            // The heading stays. Only what sits under it is withheld, so the screen does not
+            // empty itself and refill while the supplier is being asked.
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                    _DetailsHeading(t: t, skin: skin),
+                    const SizedBox(height: 20),
+                    if (_quoting)
+                        _ConfirmingRate(t: t, skin: skin)
+                    else if (_rateGone)
+                        _RateGone(t: t, skin: skin)
+                    else
+                        _RateRefused(t: t, skin: skin, onRetry: _confirmRate),
+                ],
+            );
+        }
+
         return Form(
             key: _form,
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                    Text(
-                        t.checkout_completeYourBooking,
-                        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: skin.title),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                        t.checkout_whosCheckingInYou,
-                        style: TextStyle(fontSize: 16, color: skin.muted),
-                    ),
+                    _DetailsHeading(t: t, skin: skin),
                     const SizedBox(height: 20),
 
                     // Signed out, the booking cannot be made: api-v2 ties it to an account.
@@ -1294,6 +1397,170 @@ class _Notice extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                     child: Text(message, style: TextStyle(fontSize: 12.5, height: 1.45, color: skin.muted)),
+                ),
+            ],
+        );
+    }
+}
+
+/// The details step's title and its one line of explanation.
+///
+/// Its own widget because the step has three faces — the form, the wait for a rate, and a
+/// rate that was refused — and the heading is the same on all of them. Drawing it once keeps
+/// the screen from emptying and refilling as they swap.
+class _DetailsHeading extends StatelessWidget {
+    const _DetailsHeading({required this.t, required this.skin});
+
+    final AppLocalizations t;
+    final StaySkin skin;
+
+    @override
+    Widget build(BuildContext context) {
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                Text(
+                    t.checkout_completeYourBooking,
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: skin.title),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                    t.checkout_whosCheckingInYou,
+                    style: TextStyle(fontSize: 16, color: skin.muted),
+                ),
+            ],
+        );
+    }
+}
+
+/// Stands where the form will be, while the supplier confirms the rate.
+///
+/// Without it the details step would be a heading over empty space, and nobody would know
+/// anything was being done on their behalf.
+class _ConfirmingRate extends StatelessWidget {
+    const _ConfirmingRate({required this.t, required this.skin});
+
+    final AppLocalizations t;
+    final StaySkin skin;
+
+    @override
+    Widget build(BuildContext context) {
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                Row(
+                    children: [
+                        const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: _accent),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: Text(
+                                t.checkout_confirmingFinalPrice,
+                                style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: skin.title,
+                                ),
+                            ),
+                        ),
+                    ],
+                ),
+            ],
+        );
+    }
+}
+
+/// Stands where the form will be, when the chosen rate is not in the catalogue at all.
+///
+/// No retry: nothing was asked of anybody, so there is nothing to ask again. The only way on
+/// is a different room, which is the one button.
+class _RateGone extends StatelessWidget {
+    const _RateGone({required this.t, required this.skin});
+
+    final AppLocalizations t;
+    final StaySkin skin;
+
+    @override
+    Widget build(BuildContext context) {
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                Text(
+                    t.checkout_unavailable_title,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: skin.title),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                    t.checkout_unavailable_description,
+                    style: TextStyle(fontSize: 15, height: 1.45, color: skin.muted),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: _accent),
+                    onPressed: () {
+                        if (context.canPop()) {
+                            context.pop();
+                        } else {
+                            context.go('/');
+                        }
+                    },
+                    child: Text(t.checkout_unavailable_chooseAnother),
+                ),
+            ],
+        );
+    }
+}
+
+/// Stands where the form will be, when the supplier would not confirm the rate.
+///
+/// Two ways on, and the other rooms lead. A refusal is usually about this rate rather than
+/// the hotel, and a retry that cannot succeed costs another half-minute to find that out —
+/// but an expired quote arrives here too and does recover, so the retry stays.
+class _RateRefused extends StatelessWidget {
+    const _RateRefused({required this.t, required this.skin, required this.onRetry});
+
+    final AppLocalizations t;
+    final StaySkin skin;
+    final VoidCallback onRetry;
+
+    @override
+    Widget build(BuildContext context) {
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                Text(
+                    t.checkout_supplierDown_title,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: skin.title),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                    t.checkout_supplierDown_description,
+                    style: TextStyle(fontSize: 15, height: 1.45, color: skin.muted),
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                        FilledButton(
+                            style: FilledButton.styleFrom(backgroundColor: _accent),
+                            onPressed: () {
+                                if (context.canPop()) {
+                                    context.pop();
+                                } else {
+                                    context.go('/');
+                                }
+                            },
+                            child: Text(t.checkout_unavailable_chooseAnother),
+                        ),
+                        TextButton(
+                            onPressed: onRetry,
+                            child: Text(t.checkout_supplierDown_retry),
+                        ),
+                    ],
                 ),
             ],
         );

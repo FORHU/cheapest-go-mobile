@@ -62,17 +62,21 @@ void main() {
     await tester.tap(find.text('Reserve'));
     await tester.pumpAndSettle();
 
-    // Details, the first of V2's three steps. Nothing is reserved yet and no rate is locked.
+    // Details, the first of V2's three steps. The rate is locked on arrival now, not on
+    // submit: the supplier is the only thing that knows whether a room can really be booked,
+    // and finding out after someone has typed out their details — on a refusal, for nothing —
+    // is the wrong way round. So one prebook has already gone by the time the form is here.
     expect(find.text('Complete your booking'), findsOneWidget);
+    expect(api.calls, ['prebook:twin']);
     // Prefilled from the signed-in account, as V2 does.
     expect(find.text('Juan'), findsWidgets);
 
-    // A hole in the form does not prebook, so nothing is asked of api-v2 or of the supplier.
+    // A hole in the form still goes nowhere, and still asks nothing further of api-v2.
     await tester.enterText(find.widgetWithText(TextFormField, 'e.g. johndoe@gmail.com'), '');
     await tester.tap(find.text('Continue to payment'));
     await tester.pumpAndSettle();
     expect(find.text('Payment Details'), findsNothing);
-    expect(api.calls, isEmpty);
+    expect(api.calls, ['prebook:twin']);
 
     await _fillGuest(tester);
 
@@ -231,6 +235,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls, ['prebook:twin']);
     expect(gateway.presented, isFalse);
+  });
+
+  testWidgets('a rate the supplier will not confirm never gets a form', (tester) async {
+    final api = FakeCheckoutApi(
+        prebookError: Exception('Availability for this room could not be confirmed.'));
+    checkoutApi = api;
+    paymentGateway = FakePaymentGateway();
+
+    await pumpApp(tester, location: '/checkout?hotel=mnl-t3-garden&room=twin');
+    await tester.pumpAndSettle();
+
+    // Asked on arrival and refused. There is nothing to fill in, so nothing to fill in is
+    // shown: this used to draw the whole form under the error and let people type their name,
+    // email and phone into it for a room they could never have.
+    expect(api.calls, ['prebook:twin']);
+    expect(find.widgetWithText(TextFormField, 'e.g. John'), findsNothing);
+
+    // The other rooms lead, because a refusal is usually about this rate rather than the
+    // hotel, and the retry that may recover an expired quote stays beside it.
+    expect(find.text('Choose another room'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 
   testWidgets('signed out, checkout asks for sign-in before it locks a rate', (tester) async {

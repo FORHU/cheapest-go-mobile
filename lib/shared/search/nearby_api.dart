@@ -19,6 +19,8 @@ class NearbyPlace {
         this.rating,
         this.ratingCount,
         this.photoReference,
+        this.photoCredit,
+        this.mapsUri,
     });
 
     /// Google's `place_id`, which the details endpoint is keyed by.
@@ -36,8 +38,69 @@ class NearbyPlace {
     final int? ratingCount;
 
     /// Fetched through api-v2's own proxy rather than Google directly: the key stays server
-    /// side, which is the reason the proxy exists.
+    /// side, which is the reason the proxy exists. Turn it into something an `Image` can load
+    /// with [photoUri] — a reference is not a URL, and Google will not serve one without the
+    /// key this app does not have.
     final String? photoReference;
+
+    /// Where the photo for this place lives, or null when there is nothing to show.
+    ///
+    /// The same address V2 builds, because it is the same proxy: `/api/v2/photos/poi`
+    /// exchanges the reference for the image using the server's key. The name and the
+    /// coordinates go along with it so the proxy can still find a photo for a place whose
+    /// reference has expired — Google's are not permanent.
+    ///
+    /// This existed on the wire and in this model from the start, and nothing ever called it:
+    /// the card drew a category icon in the photo's place, on every result, which read as a
+    /// design rather than as a gap.
+    /// Who took the photo, as a plain name.
+    ///
+    /// Google sends the credit as a fragment of HTML — `<a href="…">Ana</a>` — because its
+    /// own clients drop it into a web page. Nothing here renders HTML, so the name is lifted
+    /// out when the feature is parsed and the markup is left behind.
+    final String? photoCredit;
+
+    /// The place on Google Maps. Required beside the photo: a viewer must be able to reach
+    /// the original, not merely be told whose it is.
+    final String? mapsUri;
+
+    /// The author's name out of Google's `html_attributions` entry.
+    ///
+    /// Deliberately small. The entry is one anchor written by Google rather than arbitrary
+    /// markup from a stranger, the result is shown as text and never as HTML, and anything
+    /// unexpected yields null and costs the card its credit — which is the safe direction,
+    /// because a card with no credit is one this app must not show a photo on.
+    static String? creditFrom(Object? attributions) {
+        if (attributions is! List || attributions.isEmpty) return null;
+        final first = attributions.first;
+        if (first is! String) return null;
+        final match = RegExp(r'>([^<]+)<').firstMatch(first);
+        final name = match?.group(1)?.trim();
+        if (name != null && name.isNotEmpty) return name;
+        // No anchor at all: Google occasionally sends a bare name.
+        final bare = first.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+        return bare.isEmpty ? null : bare;
+    }
+
+    Uri? photoUri(String apiUrl) {
+        final reference = photoReference;
+        if (reference == null || reference.isEmpty) return null;
+        // No credit, no photo. Google requires the author to be named wherever one of its
+        // photos is shown, so the two travel together or neither is used — enforced here
+        // rather than in the card, because a second card somewhere else would forget.
+        if (photoCredit == null) return null;
+        return Uri.parse(apiUrl).replace(
+            path: '/api/v2/photos/poi',
+            queryParameters: {
+                'name': name,
+                'lat': latitude.toString(),
+                'lng': longitude.toString(),
+                'placeId': id,
+                'category': category,
+                'photo_reference': reference,
+            },
+        );
+    }
 
     static NearbyPlace? fromFeature(Map<String, dynamic> feature) {
         final props = feature['properties'];
@@ -63,6 +126,8 @@ class NearbyPlace {
             rating: (props['rating'] as num?)?.toDouble(),
             ratingCount: (props['userRatingsTotal'] as num?)?.toInt(),
             photoReference: props['photoReference']?.toString(),
+            photoCredit: creditFrom(props['photoAttributions']),
+            mapsUri: props['mapsUri']?.toString(),
         );
     }
 }
