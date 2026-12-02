@@ -13,7 +13,12 @@ import 'package:cheapest_go_mobile/features/auth/stores/auth_store.dart';
 import 'package:cheapest_go_mobile/features/onboarding/lib/onboarding_markers.dart';
 import 'package:cheapest_go_mobile/features/onboarding/stores/onboarding_store.dart';
 import 'package:cheapest_go_mobile/features/support/stores/support_chat_store.dart';
+import 'package:cheapest_go_mobile/shared/stores/app_chrome.dart';
 import 'package:cheapest_go_mobile/shared/stores/ui_store.dart';
+
+/// Re-exported: these moved to the shared layer so the screens that report them can write
+/// to them without `shared/` importing `app/`, which Rule 1 forbids.
+export 'package:cheapest_go_mobile/shared/stores/app_chrome.dart';
 
 /// What V2's file input accepts: photos and PDFs.
 const _accepted = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'pdf'];
@@ -47,19 +52,9 @@ void wireSupportChat() {
   sync();
 }
 
-/// How many sheets and dialogs are up, across every navigator. The launcher steps aside while
-/// any is, rather than floating over a sheet's own buttons.
-final ValueNotifier<int> popupsShowing = ValueNotifier<int>(0);
 
-/// How tall the bottom bar is on the screen showing now, or zero where there is none.
-///
-/// The launcher is mounted once above every route, so it cannot see the Scaffold it is
-/// floating over and cannot ask whether that Scaffold has a bar. V2 never had to: on the web
-/// the bar is on every page, so a constant 92px clearance was always right. Mobile pushes
-/// `/hotels`, `/hotel/:id` and the whole checkout outside the shell, where that constant left
-/// the button hanging in the middle of nothing — reported as "it should sit bottom right
-/// whatever the device". The shell sets this; everything else leaves it at zero.
-final ValueNotifier<double> bottomBarHeight = ValueNotifier<double>(0);
+
+
 
 /// One per navigator — an observer can only watch one — all counting into [popupsShowing].
 class PopupTracker extends NavigatorObserver {

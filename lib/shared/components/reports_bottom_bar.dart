@@ -10,7 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-import 'package:cheapest_go_mobile/app/support_chat.dart';
+import 'package:cheapest_go_mobile/shared/stores/app_chrome.dart';
 
 /// Wraps a `bottomNavigationBar` and reports its height for as long as it is on screen.
 ///
