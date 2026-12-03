@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.7.0...cheapest_go_mobile-v1.8.0) (2026-12-03)
+
+
+### Features
+
+* add environment configuration and validation module with tests ([d2a670f](https://github.com/FORHU/cheapest-go-mobile/commit/d2a670f28b8d5b5e4d98b9f000736d6cb222fcfa))
+* add environment configuration and validation module with tests ([d5c0dc1](https://github.com/FORHU/cheapest-go-mobile/commit/d5c0dc15d1cbd3f37a9ae220bd46af955efca597))
+
 ## [1.7.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.6.0...cheapest_go_mobile-v1.7.0) (2026-12-03)
 
 
