@@ -112,11 +112,20 @@ class EnvConfig {
         defaultValue: 'https://cheapestgo.com',
       ),
     );
+    // Falls back to the API's own host, never to a brand name written here.
+    //
+    // It used to default to `https://cheapestgo.com`, which meant the AirangGo release — whose
+    // `API_URL` is `https://airanggo.com` — sent anyone tapping "delete account" to a
+    // CheapestGo page, the one address Play's Data safety form says it will not be. Nothing
+    // set `SITE_URL`: not the env files, and not `deploy-prod.yml`, which composes its own
+    // `env.json` and never carried the key. Setting it in one more place would have left the
+    // same trap for the next brand, so the default now follows whatever backend the build was
+    // pointed at, and the two cannot drift apart without somebody saying so.
     const rawSiteUrl = String.fromEnvironment(
       'SITE_URL',
       defaultValue: String.fromEnvironment(
         'EXPO_PUBLIC_SITE_URL',
-        defaultValue: 'https://cheapestgo.com',
+        defaultValue: rawApiUrl,
       ),
     );
     const mobileApiKey = String.fromEnvironment(
