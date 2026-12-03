@@ -162,6 +162,19 @@ class ApiTravelCatalog implements TravelCatalog {
     final inDate = checkIn ?? now.add(const Duration(days: 14));
     final outDate = checkOut ?? inDate.add(const Duration(days: 3));
 
+    // A chosen destination brings its own geography, and it must be the only geography in
+    // the body. The supplier keys on coordinates ahead of the name: a search carrying
+    // `destination: Seoul` beside Manila's lat/lng and `PH` comes back full of Manila
+    // hotels, which is what shipped. `_airportCode` holds its `MNL` default through any
+    // city pick, because `setDestination` only moves it for a suggestion with an IATA code
+    // and a city has none — so the stale pair was the normal case, not an edge one.
+    //
+    // A destination with no coordinates of its own sends none at all rather than falling
+    // back to the airport's. Name-only is what the API is built to answer, and it answers
+    // it correctly; borrowing coordinates from somewhere else is how this broke.
+    final lat = at != null ? at.latitude : ap.latitude;
+    final lng = at != null ? at.longitude : ap.longitude;
+
     final body = {
       'destination': at?.name ?? ap.city,
       'checkIn': _formatDate(inDate),
@@ -169,9 +182,9 @@ class ApiTravelCatalog implements TravelCatalog {
       'adults': adults ?? 2,
       'children': 0,
       'rooms': 1,
-      'lat': ap.latitude,
-      'lng': ap.longitude,
-      'countryCode': _countryCode(ap.country),
+      'lat': ?lat,
+      'lng': ?lng,
+      'countryCode': at?.countryCode ?? _countryCode(ap.country),
       'currency': 'PHP',
     };
 

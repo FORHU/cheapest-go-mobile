@@ -234,7 +234,23 @@ jobs:
           # list, and one upload is assigned to all of them in a single edit — which is the
           # only way to reach two tracks, since a versionCode can be uploaded to Play once.
           tracks: ${{ env.TRACKS }}
-          status: completed
+          # `draft` until the first release is published BY HAND in the Console.
+          #
+          # Play calls an app with no published release a draft app, and its API will create
+          # only draft releases on one — `completed` is refused outright:
+          #
+          #     Only releases with status draft may be created on draft app.
+          #
+          # That is what failed run #30 and every run before it that got this far. The build
+          # and the signature were fine each time; the bundle reached Play and was turned
+          # away at the last step, which reads as a broken pipeline and is not one.
+          #
+          # Flip it once Play has accepted a release, so that later merges publish on their
+          # own rather than queueing drafts nobody promotes — no edit here, just:
+          #
+          #   gh variable set PLAY_RELEASE_STATUS -R FORHU/cheapest-go-mobile \
+          #     --env play-store --body completed
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
 
       # The record tag: only on a main push, only when this version has none yet, and only
       # after Play accepted the build — a tag for a release that never shipped is a lie.
