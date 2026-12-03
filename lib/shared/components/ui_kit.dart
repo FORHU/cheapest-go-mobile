@@ -139,6 +139,11 @@ class PhotoPlaceholder extends StatelessWidget {
                 fit: BoxFit.cover,
                 semanticLabel: label,
                 cacheWidth: width == null ? 800 : (width! * 3).round(),
+                // The fallback stands in while the bytes are on their way, not only when they
+                // never come. Every picture in this app is fetched from a supplier's CDN —
+                // none is held locally — so "not here yet" is the common case, not the rare
+                // one, and it should look like something rather than nothing.
+                loadingBuilder: (context, child, progress) => progress == null ? child : fallback,
                 errorBuilder: (_, _, _) => fallback,
               )
             else

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:cheapest_go_mobile/shared/components/gallery_controls.dart';
 import 'package:cheapest_go_mobile/features/hotels/api/checkout_api.dart';
 import 'package:cheapest_go_mobile/shared/payments/payment_gateway.dart';
 import 'package:cheapest_go_mobile/shared/errors/error_router.dart';
@@ -878,6 +879,14 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                         child: Image.network(
                                             hotel.photos.first,
                                             fit: BoxFit.cover,
+                                            // The one picture on the screen where somebody is
+                                            // about to pay. It should not be a blank panel
+                                            // while it arrives.
+                                            loadingBuilder: galleryLoadingBuilder(GalleryLoading(
+                                                background: skin.imageBg,
+                                                icon: Icons.apartment_rounded,
+                                                iconColor: skin.muted,
+                                            )),
                                             errorBuilder: (_, _, _) => ColoredBox(
                                                 color: skin.imageBg,
                                                 child: Icon(

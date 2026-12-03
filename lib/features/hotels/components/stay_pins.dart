@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:cheapest_go_mobile/shared/lib/hotel_image.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 
 /// The markers on the search map, as V2 draws them. See `ClusterPin.tsx` and `HotelPin.tsx`.
@@ -130,8 +131,20 @@ class HotelPin extends StatelessWidget {
                             child: const Icon(Icons.apartment_rounded, size: 16, color: Colors.white),
                         )
                         : Image.network(
-                            photo!,
+                            // A 34-point pin was being handed the same 150KB file as the
+                            // property hero, and a map carries dozens of them at once.
+                            hotelImage(photo!, HotelImageSize.pin),
                             fit: BoxFit.cover,
+                            // The pin's own gradient while the photograph arrives, which is
+                            // also what it falls back to if it never does. A pin is small and
+                            // there are many on screen at once: an empty one reads as a gap in
+                            // the map rather than as a stay still loading.
+                            loadingBuilder: (context, child, progress) => progress == null
+                                ? child
+                                : const DecoratedBox(
+                                    decoration: BoxDecoration(gradient: _pinGradient),
+                                    child: Icon(Icons.apartment_rounded, size: 16, color: Colors.white),
+                                ),
                             errorBuilder: (_, _, _) => DecoratedBox(
                                 decoration: const BoxDecoration(gradient: _pinGradient),
                                 child: const Icon(Icons.apartment_rounded, size: 16, color: Colors.white),
