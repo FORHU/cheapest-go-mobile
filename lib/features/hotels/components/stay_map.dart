@@ -91,6 +91,34 @@ double _headlessPlace(double v, double min, double max, double extent) =>
 /// Mapbox's tiles are 512 wide, so this is the ground resolution at the equator for zoom 0.
 const double _metresPerPixelAtZoom0 = 78271.516;
 
+/// Metres to a logical pixel at a given zoom and latitude.
+double metresPerPixel(num zoom, double latitude) =>
+    _metresPerPixelAtZoom0 * math.cos(latitude * math.pi / 180).abs() / math.pow(2, zoom);
+
+/// How far apart two pins must be, on the ground, to be drawn separately at this zoom.
+///
+/// Zero past [_clusterMaxZoom], as V2 has it: at that scale two pins a few metres apart are
+/// two buildings, and drawing them as one hides the choice between them.
+double clusterRadiusMetres({required double zoom, required double latitude}) =>
+    zoom >= _clusterMaxZoom ? 0 : metresPerPixel(zoom, latitude) * _clusterRadius;
+
+/// The zoom at which a group whose closest pair is [closestPairMetres] apart stops being one
+/// pin — the answer V2 gets from supercluster's `getClusterExpansionZoom`, asked directly
+/// because the grouping here is distance in pixels rather than a tile index.
+///
+/// Top level so the tap handler can work it out *before* moving the camera. That matters:
+/// the pins for the new zoom are now painted while the camera is still flying there, and
+/// nothing can read a zoom off a camera that has not arrived yet.
+double expansionZoomFor({required double closestPairMetres, required double latitude}) {
+    final zoom = (math.log(_clusterRadius *
+                _metresPerPixelAtZoom0 *
+                math.cos(latitude * math.pi / 180).abs() /
+                closestPairMetres) /
+            math.ln2) +
+        1;
+    return zoom.clamp(2, _clusterMaxZoom + 1).toDouble();
+}
+
 class _StayMapState extends State<StayMap> {
     MapboxMap? _map;
     PointAnnotationManager? _pins;
@@ -318,10 +346,6 @@ class _StayMapState extends State<StayMap> {
         return Rect.fromLTWH(at.dx - size.width / 2, at.dy - size.height, size.width, size.height);
     }
 
-    /// Metres to a logical pixel at a given zoom and latitude. Mapbox's tiles are 512 wide,
-    /// which is where the constant comes from.
-    static double _metresPerPixel(num zoom, double latitude) =>
-        _metresPerPixelAtZoom0 * math.cos(latitude * math.pi / 180).abs() / math.pow(2, zoom);
 
     /// A pin was pressed.
     ///
@@ -349,24 +373,32 @@ class _StayMapState extends State<StayMap> {
 
         // The zoom at which that closest pair is further apart than the clustering radius,
         // plus a step — the point where this pin is no longer one pin.
-        final zoom = (math.log(_clusterRadius * _metresPerPixelAtZoom0 *
-                    math.cos(marker.latitude * math.pi / 180).abs() /
-                    apart) /
-                math.ln2) +
-            1;
+        final zoom = expansionZoomFor(closestPairMetres: apart, latitude: marker.latitude);
+
+        // Painted *while* the camera flies, not after it lands.
+        //
+        // Leaving the redraw to the idle listener meant the cluster sat whole for the whole
+        // flight and a beat beyond it. Awaiting `flyTo` and redrawing after it — which is
+        // what this was — is barely better: `flyTo` does not return until the 500 ms
+        // animation has finished, so the new pins only began to be encoded once the camera
+        // had already stopped, and the pause reads as a tap that did not land.
+        //
+        // The destination zoom is passed in because `getCameraState` mid-flight answers
+        // where the camera is now, not where it is going, and clustering for the wrong zoom
+        // would draw the pins that are being flown away from. Annotations are anchored to
+        // coordinates, so creating them in the air puts them in the right place, and a press
+        // is tested against the live camera rather than against wherever they were drawn.
+        final painting = _redraw(atZoom: zoom, atLatitude: marker.latitude);
 
         await map.flyTo(
             CameraOptions(
                 center: Point(coordinates: mb.Position(marker.longitude, marker.latitude)),
-                zoom: zoom.clamp(2, _clusterMaxZoom + 1),
+                zoom: zoom,
             ),
             MapAnimationOptions(duration: 500),
         );
 
-        // Redrawn here rather than left to the idle listener. Waiting for idle meant the
-        // cluster sat whole for the length of the flight and a beat beyond it, so a tap felt
-        // like it had not landed; this has the new pins ready as the camera settles.
-        await _redraw();
+        await painting;
     }
 
     /// How far apart the two closest stays in a group are, in metres. Zero when they coincide.
@@ -404,7 +436,10 @@ class _StayMapState extends State<StayMap> {
     /// Regroups and repaints the markers. Called when the camera settles, not while it moves:
     /// the annotations already track the map, so the only thing a camera change alters is
     /// which stays are close enough to be drawn as one.
-    Future<void> _redraw() async {
+    /// [atZoom] and [atLatitude] say which camera to cluster for, when the real one is not
+    /// there yet — an expanding cluster is painted for the zoom it is flying to. Omitted,
+    /// the map's own camera answers, which is every other caller.
+    Future<void> _redraw({double? atZoom, double? atLatitude}) async {
         final map = _map;
         final pins = _pins;
         final placed = _placed;
@@ -446,13 +481,10 @@ class _StayMapState extends State<StayMap> {
             _camera = camera;
             final markers = _cluster(
                 placed,
-                // Past the max zoom nothing is clustered, as V2 has it: at that scale two
-                // pins a few metres apart are two buildings, and drawing them as one hides
-                // the choice between them.
-                radiusMetres: camera.zoom >= _clusterMaxZoom
-                    ? 0
-                    : _metresPerPixel(camera.zoom, camera.center.coordinates.lat.toDouble()) *
-                        _clusterRadius,
+                radiusMetres: clusterRadiusMetres(
+                    zoom: atZoom ?? camera.zoom.toDouble(),
+                    latitude: atLatitude ?? camera.center.coordinates.lat.toDouble(),
+                ),
             );
 
             // Nothing to do if the map is already showing exactly this. Without the check, a

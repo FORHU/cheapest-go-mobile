@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cheapest_go_mobile/shared/catalog/api_travel_catalog.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
 import 'package:cheapest_go_mobile/shared/lib/http.dart';
+import 'package:cheapest_go_mobile/shared/search/destinations_api.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -89,6 +90,69 @@ void main() {
       final cachedRaw = prefs.getString('cheapestgo_cache_hotels_MNL');
       expect(cachedRaw, isNotNull);
       expect(cachedRaw, contains('Grand Hyatt Manila Live'));
+    });
+
+    /// Searching Seoul returned hotels in Manila, on a build that shipped.
+    ///
+    /// `_airportCode` holds its `MNL` default through any city pick — `setDestination` only
+    /// moves it for a suggestion carrying an IATA code, and a city has none. The body then
+    /// went out as `destination: Seoul` beside Manila's lat/lng and `countryCode: PH`, and
+    /// the supplier keys on coordinates ahead of the name: the first result was a capsule
+    /// room in Bonifacio Global City. Confirmed against the live API — the same call with
+    /// lat, lng and countryCode removed answers with Seoul Hotel TAO.
+    ///
+    /// So the assertion is about what leaves the handset, not what comes back.
+    Future<Map<String, dynamic>> bodySentFor(DestinationSuggestion at) async {
+      late Map<String, dynamic> sent;
+      final mockHttp = HttpClientAdapter(
+        client: MockClient((request) async {
+          if (!request.url.path.contains('/api/v2/hotels/search')) {
+            return http_pkg.Response('Not Found', 404);
+          }
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
+          return http_pkg.Response(
+            jsonEncode({'data': <dynamic>[], 'totalCount': 0}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final catalog = ApiTravelCatalog(client: mockHttp, prefs: prefs);
+      await catalog.fetchHotels('MNL', at: at);
+      return sent;
+    }
+
+    test('a chosen destination sends its own geography, not the airport still left behind', () async {
+      final sent = await bodySentFor(const DestinationSuggestion(
+        id: 'city:seoul',
+        kind: DestinationKind.city,
+        name: 'Seoul',
+        countryCode: 'KR',
+        latitude: 37.5665,
+        longitude: 126.9780,
+      ));
+
+      expect(sent['destination'], 'Seoul');
+      expect(sent['countryCode'], 'KR');
+      expect(sent['lat'], closeTo(37.5665, 0.0001));
+      expect(sent['lng'], closeTo(126.9780, 0.0001));
+    });
+
+    test('a destination with no coordinates sends none, rather than borrowing the airport\'s', () async {
+      // Name-only is a search the API answers correctly. A name beside the wrong
+      // coordinates is not, which is the whole of this bug.
+      final sent = await bodySentFor(const DestinationSuggestion(
+        id: 'city:seoul',
+        kind: DestinationKind.city,
+        name: 'Seoul',
+        countryCode: 'KR',
+      ));
+
+      expect(sent['destination'], 'Seoul');
+      expect(sent['countryCode'], 'KR');
+      expect(sent.containsKey('lat'), isFalse);
+      expect(sent.containsKey('lng'), isFalse);
     });
 
     // #74, in the shape api-v2 actually answers — captured from a live response, not guessed.

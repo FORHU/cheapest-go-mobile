@@ -89,4 +89,42 @@ void main() {
 
         expect(groups.single.first.id, 'cheap');
     });
+
+    /// Tapping a cluster now paints the new pins *while* the camera flies to them, instead of
+    /// waiting for it to land — which is what made a tap feel like it had not registered.
+    ///
+    /// That trade costs the one thing the old order gave for free: the redraw used to read
+    /// the arrived camera, so the zoom it clustered for was true by construction. It is now
+    /// computed ahead of the move by `expansionZoomFor` and taken on trust, so the arithmetic
+    /// has to be right on its own. These are that guarantee.
+    group('the zoom a cluster is flown to', () {
+        test('separates the pair it was computed for', () {
+            for (final apart in [14.0, 120.0, 1400.0, 9000.0]) {
+                final zoom = expansionZoomFor(closestPairMetres: apart, latitude: 14.59);
+                expect(
+                    clusterRadiusMetres(zoom: zoom, latitude: 14.59),
+                    lessThan(apart),
+                    reason: 'at $apart m apart, zoom $zoom still draws them as one pin',
+                );
+            }
+        });
+
+        test('never asks for a zoom the map will not hold', () {
+            // A pair a hair apart would otherwise ask for an unbounded zoom, and one on
+            // opposite sides of a city for a negative one.
+            expect(expansionZoomFor(closestPairMetres: 0.01, latitude: 14.59), lessThanOrEqualTo(17));
+            expect(expansionZoomFor(closestPairMetres: 500000, latitude: 14.59), greaterThanOrEqualTo(2));
+        });
+
+        test('closer stays need a deeper zoom than further ones', () {
+            final close = expansionZoomFor(closestPairMetres: 20, latitude: 14.59);
+            final far = expansionZoomFor(closestPairMetres: 2000, latitude: 14.59);
+            expect(close, greaterThan(far));
+        });
+
+        test('past the max zoom nothing clusters, however close two stays are', () {
+            expect(clusterRadiusMetres(zoom: 16, latitude: 14.59), 0);
+            expect(clusterRadiusMetres(zoom: 17, latitude: 14.59), 0);
+        });
+    });
 }
