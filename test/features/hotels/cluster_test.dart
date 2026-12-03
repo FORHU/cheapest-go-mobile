@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cheapest_go_mobile/features/hotels/components/stay_map.dart';
@@ -90,41 +92,77 @@ void main() {
         expect(groups.single.first.id, 'cheap');
     });
 
-    /// Tapping a cluster now paints the new pins *while* the camera flies to them, instead of
-    /// waiting for it to land — which is what made a tap feel like it had not registered.
+    /// Opening a cluster, as observed on a handset against the live API.
     ///
-    /// That trade costs the one thing the old order gave for free: the redraw used to read
-    /// the arrived camera, so the zoom it clustered for was true by construction. It is now
-    /// computed ahead of the move by `expansionZoomFor` and taken on trust, so the arithmetic
-    /// has to be right on its own. These are that guarantee.
-    group('the zoom a cluster is flown to', () {
-        test('separates the pair it was computed for', () {
-            for (final apart in [14.0, 120.0, 1400.0, 9000.0]) {
-                final zoom = expansionZoomFor(closestPairMetres: apart, latitude: 14.59);
-                expect(
-                    clusterRadiusMetres(zoom: zoom, latitude: 14.59),
-                    lessThan(apart),
-                    reason: 'at $apart m apart, zoom $zoom still draws them as one pin',
-                );
+    /// Searching Seoul returns a pin reading 96, and tapping it did nothing but open the
+    /// cheapest stay's card — the camera never moved and the other 95 could not be reached
+    /// from the map at all. The cause was the degenerate test: "are the closest two stays
+    /// zero metres apart" rather than "are they ALL on one point". Seoul's results carry
+    /// three stays on 37.55631,126.92809, so one duplicate in ninety-six answered yes.
+    group('opening a cluster', () {
+        /// Seoul's shape: a wide group with a duplicated coordinate inside it.
+        final seoulish = [
+            at('dup-1', 37.55631, 126.92809),
+            at('dup-2', 37.55631, 126.92809),
+            at('dup-3', 37.55631, 126.92809),
+            at('gangnam', 37.4979, 127.0276),
+            at('hongdae', 37.5563, 126.9220),
+            at('jongno', 37.5729, 126.9794),
+        ];
+
+        test('a duplicated coordinate does not make the whole group unopenable', () {
+            // The bug, stated as the thing it broke.
+            expect(allAtOnePoint(seoulish), isFalse);
+        });
+
+        test('only a group with every stay on one point has nothing to open into', () {
+            expect(allAtOnePoint([at('x', 37.55, 126.92), at('y', 37.55, 126.92)]), isTrue);
+            expect(allAtOnePoint([at('x', 37.55, 126.92), at('y', 37.56, 126.92)]), isFalse);
+        });
+
+        test('the group it stood for fits in the frame it opens into', () {
+            // The second failure behind the first: zooming to part the closest pair sent the
+            // camera to the maximum zoom whenever any two stays were close, and the rest of
+            // the group landed off screen — a tap that answered with an empty street.
+            final zoom = expansionZoomFor(hotels: seoulish, from: 9);
+            final centre = boundsCentreOf(seoulish);
+
+            // Degrees of latitude visible at this zoom across a 360-degree world.
+            final visible = 360 / math.pow(2, zoom);
+            for (final h in seoulish) {
+                expect((h.latitude! - centre.latitude).abs(), lessThan(visible),
+                    reason: '${h.id} falls outside the frame the cluster opens into');
+                expect((h.longitude! - centre.longitude).abs(), lessThan(visible),
+                    reason: '${h.id} falls outside the frame the cluster opens into');
+            }
+        });
+
+        test('always moves in, so a tap is never a no-op', () {
+            // A group wider than the viewport fits at a lower zoom than the current one. With
+            // no floor the camera would pull back, and the pin would never come apart however
+            // many times it was pressed.
+            for (final from in [2.0, 9.0, 13.0, 15.9]) {
+                expect(expansionZoomFor(hotels: seoulish, from: from), greaterThan(from));
             }
         });
 
         test('never asks for a zoom the map will not hold', () {
-            // A pair a hair apart would otherwise ask for an unbounded zoom, and one on
-            // opposite sides of a city for a negative one.
-            expect(expansionZoomFor(closestPairMetres: 0.01, latitude: 14.59), lessThanOrEqualTo(17));
-            expect(expansionZoomFor(closestPairMetres: 500000, latitude: 14.59), greaterThanOrEqualTo(2));
-        });
-
-        test('closer stays need a deeper zoom than further ones', () {
-            final close = expansionZoomFor(closestPairMetres: 20, latitude: 14.59);
-            final far = expansionZoomFor(closestPairMetres: 2000, latitude: 14.59);
-            expect(close, greaterThan(far));
+            expect(expansionZoomFor(hotels: seoulish, from: 16.8), lessThanOrEqualTo(17));
+            final tight = [at('a', 37.5563, 126.9280), at('b', 37.5564, 126.9281)];
+            expect(expansionZoomFor(hotels: tight, from: 9), lessThanOrEqualTo(17));
         });
 
         test('past the max zoom nothing clusters, however close two stays are', () {
-            expect(clusterRadiusMetres(zoom: 16, latitude: 14.59), 0);
-            expect(clusterRadiusMetres(zoom: 17, latitude: 14.59), 0);
+            expect(clusterRadiusMetres(zoom: 16, latitude: 37.55), 0);
+            expect(clusterRadiusMetres(zoom: 17, latitude: 37.55), 0);
+        });
+
+        test('the centre is the middle of the bounds, not of the crowd', () {
+            // Three stays in one place and one far away: averaging the members would sit the
+            // camera on the crowd and push the outlier out of frame.
+            final centre = boundsCentreOf(seoulish);
+            final lats = [for (final h in seoulish) h.latitude!]..sort();
+            expect(centre.latitude, closeTo((lats.first + lats.last) / 2, 1e-9));
         });
     });
 }

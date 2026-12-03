@@ -102,21 +102,58 @@ double metresPerPixel(num zoom, double latitude) =>
 double clusterRadiusMetres({required double zoom, required double latitude}) =>
     zoom >= _clusterMaxZoom ? 0 : metresPerPixel(zoom, latitude) * _clusterRadius;
 
-/// The zoom at which a group whose closest pair is [closestPairMetres] apart stops being one
-/// pin — the answer V2 gets from supercluster's `getClusterExpansionZoom`, asked directly
-/// because the grouping here is distance in pixels rather than a tile index.
+/// True when every stay in a group sits on one coordinate, so that no zoom can ever part
+/// them and the map should open the cheapest instead of flying in forever.
 ///
-/// Top level so the tap handler can work it out *before* moving the camera. That matters:
-/// the pins for the new zoom are now painted while the camera is still flying there, and
-/// nothing can read a zoom off a camera that has not arrived yet.
-double expansionZoomFor({required double closestPairMetres, required double latitude}) {
-    final zoom = (math.log(_clusterRadius *
-                _metresPerPixelAtZoom0 *
-                math.cos(latitude * math.pi / 180).abs() /
-                closestPairMetres) /
-            math.ln2) +
-        1;
-    return zoom.clamp(2, _clusterMaxZoom + 1).toDouble();
+/// Asked of **all** of them, which is the whole point. The earlier version asked whether the
+/// *closest pair* was zero metres apart, which is a different question with a much commoner
+/// answer: among the 96 stays Seoul returns, one duplicated coordinate is ordinary — the live
+/// API has three stays on 37.55631,126.92809 — and a single duplicate anywhere in the group
+/// made the entire pin refuse to open, leaving the other 93 unreachable from the map.
+bool allAtOnePoint(List<Hotel> hotels) {
+    final first = hotels.first;
+    return hotels.every((h) => h.latitude == first.latitude && h.longitude == first.longitude);
+}
+
+/// The zoom to open a cluster at: enough to show the group it stands for, and never less
+/// than a step past where the camera already is.
+///
+/// Framing the group rather than computing the zoom that parts its two closest members. That
+/// arithmetic answered the wrong question twice over — it keyed on one pair, so two stays a
+/// few metres apart sent the camera to the maximum zoom whatever the other ninety were doing,
+/// and at that zoom the rest of the group is off screen. Tapping a pin would leave an empty
+/// street. Fitting the bounds cannot do that: what the pin stood for is what fills the frame.
+///
+/// A cluster covering a city still opens into several pins rather than straight into single
+/// stays, which is what supercluster's `getClusterExpansionZoom` does too — one level at a
+/// time, tapped again to go deeper.
+///
+/// The `from + 1` floor is what guarantees a tap always does something. Without it a group
+/// wider than the viewport fits at a zoom lower than the current one, the camera pulls back
+/// instead of in, and the pin never comes apart however often it is pressed.
+///
+/// Top level so the tap handler can work it out *before* moving the camera: the pins for the
+/// new zoom are painted while the camera is still flying there, and nothing can read a zoom
+/// off a camera that has not arrived yet.
+double expansionZoomFor({required List<Hotel> hotels, required double from}) {
+    final lats = [for (final h in hotels) h.latitude!]..sort();
+    final lngs = [for (final h in hotels) h.longitude!]..sort();
+    final span = math.max(lats.last - lats.first, lngs.last - lngs.first);
+
+    // Same fit as `_frameHotels`, so opening a cluster and opening the map agree.
+    final fit = span <= 0 ? 13.0 : (math.log(360 / span) / math.ln2);
+    return math.max(fit, from + 1).clamp(2, _clusterMaxZoom + 1).toDouble();
+}
+
+/// Where a group sits, for the camera to centre on: the middle of its bounds rather than of
+/// its members, so the frame holds the outliers too.
+({double latitude, double longitude}) boundsCentreOf(List<Hotel> hotels) {
+    final lats = [for (final h in hotels) h.latitude!]..sort();
+    final lngs = [for (final h in hotels) h.longitude!]..sort();
+    return (
+        latitude: (lats.first + lats.last) / 2,
+        longitude: (lngs.first + lngs.last) / 2,
+    );
 }
 
 class _StayMapState extends State<StayMap> {
@@ -349,14 +386,15 @@ class _StayMapState extends State<StayMap> {
 
     /// A pin was pressed.
     ///
-    /// One stay selects it. A cluster opens: the camera eases to the zoom at which that group
-    /// comes apart, and what was one pin becomes several — tap those and it happens again
-    /// until single stays are left. V2 does this with supercluster's
-    /// `getClusterExpansionZoom`; the arithmetic below is the same question asked directly,
-    /// because the grouping here is distance in pixels rather than a tile index.
+    /// One stay selects it. A cluster opens: the camera eases in until the group it stands
+    /// for fills the frame, and what was one pin becomes several — tap those and it happens
+    /// again until single stays are left, which is how supercluster's
+    /// `getClusterExpansionZoom` behaves too.
     ///
-    /// Stays that share one coordinate are the exception, and V2 names it: zooming can never
-    /// separate them, so the cheapest is selected instead of easing in forever.
+    /// A group whose stays are *all* on one coordinate is the exception V2 names: no zoom can
+    /// part them, so the cheapest is selected rather than easing in forever. That test is
+    /// [allAtOnePoint] and not "are the closest two zero metres apart" — see its note for why
+    /// the difference made a 96-stay pin in Seoul impossible to open at all.
     Future<void> _onMarkerTap(_Marker marker) async {
         final map = _map;
         if (marker.hotels.length == 1 || map == null) {
@@ -364,16 +402,16 @@ class _StayMapState extends State<StayMap> {
             return;
         }
 
-        final apart = _closestPairMetres(marker.hotels);
-        if (apart <= 0) {
-            // Every stay in this pin is at the same point. Already sorted cheapest first.
+        // Only when every stay is on one coordinate is there nothing to open into. Already
+        // sorted cheapest first, which is the price the pin was quoting.
+        if (allAtOnePoint(marker.hotels)) {
             widget.onSelect(marker.hotels.first);
             return;
         }
 
-        // The zoom at which that closest pair is further apart than the clustering radius,
-        // plus a step — the point where this pin is no longer one pin.
-        final zoom = expansionZoomFor(closestPairMetres: apart, latitude: marker.latitude);
+        final camera = await map.getCameraState();
+        final zoom = expansionZoomFor(hotels: marker.hotels, from: camera.zoom.toDouble());
+        final centre = boundsCentreOf(marker.hotels);
 
         // Painted *while* the camera flies, not after it lands.
         //
@@ -388,11 +426,11 @@ class _StayMapState extends State<StayMap> {
         // would draw the pins that are being flown away from. Annotations are anchored to
         // coordinates, so creating them in the air puts them in the right place, and a press
         // is tested against the live camera rather than against wherever they were drawn.
-        final painting = _redraw(atZoom: zoom, atLatitude: marker.latitude);
+        final painting = _redraw(atZoom: zoom, atLatitude: centre.latitude);
 
         await map.flyTo(
             CameraOptions(
-                center: Point(coordinates: mb.Position(marker.longitude, marker.latitude)),
+                center: Point(coordinates: mb.Position(centre.longitude, centre.latitude)),
                 zoom: zoom,
             ),
             MapAnimationOptions(duration: 500),
@@ -401,17 +439,6 @@ class _StayMapState extends State<StayMap> {
         await painting;
     }
 
-    /// How far apart the two closest stays in a group are, in metres. Zero when they coincide.
-    static double _closestPairMetres(List<Hotel> hotels) {
-        var closest = double.infinity;
-        for (var i = 0; i < hotels.length; i++) {
-            for (var j = i + 1; j < hotels.length; j++) {
-                final apart = _metresBetween(hotels[i], hotels[j]);
-                if (apart < closest) closest = apart;
-            }
-        }
-        return closest.isFinite ? closest : 0;
-    }
 
     /// Opens on the stays, not on wherever the camera happens to start.
     Future<void> _frameHotels() async {
@@ -499,27 +526,60 @@ class _StayMapState extends State<StayMap> {
             ].join('|');
             if (signature == _drawn) return;
 
+            // What each marker's pin looks like, before any of them is painted.
+            //
+            // Painted once per distinct pin: expanding a cluster redraws the same pills at
+            // every step, and a price does not change because the camera moved.
+            final faces = [
+                for (final marker in markers)
+                    (
+                        marker: marker,
+                        badge: marker.hotels.length > 1 ? '${marker.hotels.length}' : '',
+                        lines: _linesFor(marker, t),
+                        chosen: marker.hotels.any((h) => h.id == widget.selectedId),
+                    ),
+            ];
+
+            // Every pin this draw is missing, painted at once rather than one after another.
+            //
+            // Measured opening Seoul's 91-pin cluster on a Note 10+: the redraw took 1293 ms,
+            // 965 ms of it here — 76 pins encoded in series at about 13 ms each. The camera
+            // takes 500 ms to arrive, so the pins were landing most of a second after it did,
+            // and that gap is what reads as a tap not registering.
+            //
+            // Each paint ends in a `toImage` and a PNG encode that the engine performs off the
+            // Dart isolate, so awaiting them one at a time serialises work that need not be:
+            // the same pins painted together measured 381 ms, and the whole redraw 692 ms.
+            //
+            // Keyed, so a face shared by several markers — and there are many, since the pill
+            // is a count and a price — is painted once however often it appears.
+            final wanted = <String, ({String badge, List<String> lines, bool chosen})>{};
+            for (final face in faces) {
+                final key = '${face.badge}|${face.lines.join('~')}|${face.chosen}|$brightness';
+                if (!_pinCache.containsKey(key)) {
+                    wanted[key] = (badge: face.badge, lines: face.lines, chosen: face.chosen);
+                }
+            }
+            await Future.wait([
+                for (final want in wanted.entries)
+                    painter
+                        .paint(badge: want.value.badge, lines: want.value.lines, selected: want.value.chosen)
+                        .then((pin) => _pinCache[want.key] = pin),
+            ]);
+
+            if (!mounted) return;
+
             final options = <PointAnnotationOptions>[];
             // What was painted where, so that a press can be answered without asking the map
             // which annotation it landed on. The sizes are the painter's own, in logical
             // pixels, and they are what the press is tested against.
             final hit = <({_Marker marker, Size size})>[];
-            for (final marker in markers) {
-                final badge = marker.hotels.length > 1 ? '${marker.hotels.length}' : '';
-                final lines = _linesFor(marker, t);
-                final chosen = marker.hotels.any((h) => h.id == widget.selectedId);
-
-                // Painted once per distinct pin. Expanding a cluster redraws the same pills at
-                // every step — a price does not change because the camera moved — and encoding
-                // each one again is what made a tap take a visible moment to answer.
-                final key = '$badge|${lines.join('~')}|$chosen|$brightness';
-                final painted = _pinCache[key] ??= await painter.paint(
-                    badge: badge,
-                    lines: lines,
-                    selected: chosen,
-                );
-                final drawn = painted.bytes;
-                hit.add((marker: marker, size: painted.size));
+            for (final face in faces) {
+                final marker = face.marker;
+                final key = '${face.badge}|${face.lines.join('~')}|${face.chosen}|$brightness';
+                final pin = _pinCache[key]!;
+                final drawn = pin.bytes;
+                hit.add((marker: marker, size: pin.size));
                 options.add(PointAnnotationOptions(
                     geometry: Point(coordinates: mb.Position(marker.longitude, marker.latitude)),
                     image: drawn,
@@ -576,10 +636,6 @@ class _StayMapState extends State<StayMap> {
                 hotels: group,
             ),
     ];
-
-    /// Flat-earth enough at the distances a cluster cares about, and far cheaper than a
-    /// great-circle for a list this size.
-    static double _metresBetween(Hotel a, Hotel b) => metresBetweenStays(a, b);
 
     /// The headless grouping: no camera, so the stays are spread over the box as they lie and
     /// grouped at a fixed distance.
