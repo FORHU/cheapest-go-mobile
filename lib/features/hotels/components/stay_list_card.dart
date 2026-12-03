@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:cheapest_go_mobile/shared/components/gallery_controls.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
@@ -68,6 +69,15 @@ class StayListCard extends StatelessWidget {
                                             : Image.network(
                                                 photo,
                                                 fit: BoxFit.cover,
+                                                // A result list is twenty-five to fifty of these, and every
+                                                // photograph is a fetch from the supplier's CDN — nothing is
+                                                // held locally. Without a placeholder the list scrolls as a
+                                                // column of empty panels that fill in one by one.
+                                                loadingBuilder: galleryLoadingBuilder(GalleryLoading(
+                                                    background: skin.imageBg,
+                                                    icon: Icons.apartment_rounded,
+                                                    iconColor: skin.muted,
+                                                )),
                                                 errorBuilder: (_, _, _) =>
                                                     Icon(Icons.apartment_rounded, size: 30, color: skin.muted),
                                             ),

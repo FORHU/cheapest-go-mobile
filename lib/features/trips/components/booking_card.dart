@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:cheapest_go_mobile/shared/components/gallery_controls.dart';
 import 'package:cheapest_go_mobile/features/trips/lib/travel_documents.dart';
 import 'package:cheapest_go_mobile/shared/components/app_buttons.dart';
 import 'package:cheapest_go_mobile/features/trips/models/trip_booking.dart';
@@ -353,6 +354,15 @@ class _Shell extends StatelessWidget {
                             child: Image.network(
                                     image!,
                                     fit: BoxFit.cover,
+                                    // Same panel as the error state: a trip's photograph is a
+                                    // fetch like any other, and a blank card looks like a
+                                    // booking that failed to load rather than a picture that
+                                    // has not arrived.
+                                    loadingBuilder: galleryLoadingBuilder(GalleryLoading(
+                                        background: c.surfaceMuted,
+                                        icon: imageFallback,
+                                        iconColor: c.textSubtle,
+                                    )),
                                     errorBuilder: (_, _, _) => ColoredBox(
                                         color: c.surfaceMuted,
                                         child: Icon(imageFallback, size: 30, color: c.textSubtle),

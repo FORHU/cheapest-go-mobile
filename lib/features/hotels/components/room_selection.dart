@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
+import 'package:cheapest_go_mobile/shared/components/gallery_controls.dart';
 import 'package:cheapest_go_mobile/shared/utils/currency.dart';
 import 'package:cheapest_go_mobile/shared/utils/money.dart';
 
@@ -286,6 +287,13 @@ class _RoomPhotosState extends State<_RoomPhotos> {
     final _pages = PageController();
     int _at = 0;
 
+    /// Moves to a photograph, from either arrow.
+    void _to(int i) => _pages.animateToPage(
+        i,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOut,
+    );
+
     @override
     void dispose() {
         _pages.dispose();
@@ -305,11 +313,21 @@ class _RoomPhotosState extends State<_RoomPhotos> {
                         controller: _pages,
                         itemCount: widget.photos.length,
                         onPageChanged: (i) => setState(() => _at = i),
+                        // The neighbouring photograph starts arriving before it is asked for.
+                        allowImplicitScrolling: true,
                         itemBuilder: (context, i) => GestureDetector(
                             onTap: () => _openGallery(context, i),
                             child: Image.network(
                                 widget.photos[i],
                                 fit: BoxFit.cover,
+                                // The same glyph as the error state, so a photograph on its way
+                                // and one that will never come look alike rather than the first
+                                // one leaving the card blank.
+                                loadingBuilder: galleryLoadingBuilder(GalleryLoading(
+                                    background: widget.skin.imageBg,
+                                    icon: Icons.apartment_rounded,
+                                    iconColor: widget.skin.muted,
+                                )),
                                 // A photograph that will not load leaves the building's glyph, as V2
                                 // does — an empty grey panel reads as a broken card.
                                 errorBuilder: (_, _, _) => ColoredBox(
@@ -319,6 +337,23 @@ class _RoomPhotosState extends State<_RoomPhotos> {
                             ),
                         ),
                     ),
+                    // Arrows for anyone who does not think to drag a photograph. The card is
+                    // 160 high, so they sit centred over the picture and clear of the counter.
+                    if (widget.photos.length > 1) ...[
+                        GalleryArrow(
+                            forward: false,
+                            visible: _at > 0,
+                            semanticLabel: t.property_rooms_viewRoomPhotos,
+                            onTap: () => _to(_at - 1),
+                        ),
+                        GalleryArrow(
+                            forward: true,
+                            visible: _at < widget.photos.length - 1,
+                            semanticLabel: t.property_rooms_viewRoomPhotos,
+                            onTap: () => _to(_at + 1),
+                        ),
+                    ],
+
                     if (widget.photos.length > 1)
                         Positioned(
                             right: 10,
@@ -378,11 +413,23 @@ class _RoomGallery extends StatelessWidget {
             body: PageView.builder(
                 controller: PageController(initialPage: start),
                 itemCount: photos.length,
+                // The neighbouring photograph loads before it is swiped to, as on the card.
+                allowImplicitScrolling: true,
                 itemBuilder: (context, i) => InteractiveViewer(
                     child: Center(
                         child: Image.network(
                             photos[i],
                             fit: BoxFit.contain,
+                            // A spinner here rather than a glyph: the viewer is black and
+                            // full-screen, so there is no card whose shape needs holding — the
+                            // only question is whether anything is happening.
+                            loadingBuilder: (context, child, progress) => progress == null
+                                ? child
+                                : const SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white24),
+                                ),
                             errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported_rounded, color: Colors.white24),
                         ),
                     ),
