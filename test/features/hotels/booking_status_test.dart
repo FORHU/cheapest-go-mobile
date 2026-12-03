@@ -310,7 +310,12 @@ void main() {
         testWidgets('lets a failed load be tried again', (tester) async {
             final server = _Server([_down, _confirmed]);
             await _pump(tester, server);
-            expect(find.text(_t.checkout_supplierDown_description), findsOneWidget);
+            // This screen's own message, not the checkout's. The two used to share one
+            // string; now that the checkout's says the rate was refused and offers another
+            // room, borrowing it here would tell somebody who has already paid to go and
+            // book something else.
+            expect(find.text(_t.checkout_bookingPage_statusUnavailable), findsOneWidget);
+            expect(find.text(_t.checkout_supplierDown_description), findsNothing);
 
             await tester.tap(find.text(_t.checkout_bookingPage_refresh));
             await tester.pump();
