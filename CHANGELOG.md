@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.7.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.6.0...cheapest_go_mobile-v1.7.0) (2026-12-03)
+
+
+### Features
+
+* add booking status view, l10n strings, and legal links card ([534aca5](https://github.com/FORHU/cheapest-go-mobile/commit/534aca59ad40cc9aef3db7603f7de994350ed41d))
+* add booking status view, l10n strings, and legal links card ([89b82f3](https://github.com/FORHU/cheapest-go-mobile/commit/89b82f328cb7b6047a992c9c7311f8baa790c070))
+* add hotel property hero component and related UI views ([f749c43](https://github.com/FORHU/cheapest-go-mobile/commit/f749c439366f2ec74ffb6f06529d060339617c2e))
+* add hotel property hero component and related UI views ([9806dca](https://github.com/FORHU/cheapest-go-mobile/commit/9806dca106d0556359a388313d4258da1c96c48c))
+
 ## [1.6.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.5.0...cheapest_go_mobile-v1.6.0) (2026-12-02)
 
 
