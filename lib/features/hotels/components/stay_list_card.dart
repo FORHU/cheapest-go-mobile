@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:cheapest_go_mobile/shared/components/gallery_controls.dart';
@@ -66,8 +67,8 @@ class StayListCard extends StatelessWidget {
                                         color: skin.imageBg,
                                         child: photo == null
                                             ? Icon(Icons.apartment_rounded, size: 30, color: skin.muted)
-                                            : Image.network(
-                                                photo,
+                                            : Image(
+                                                image: CachedNetworkImageProvider(photo),
                                                 fit: BoxFit.cover,
                                                 // A result list is twenty-five to fifty of these, and every
                                                 // photograph is a fetch from the supplier's CDN — nothing is
@@ -130,7 +131,12 @@ class StayListCard extends StatelessWidget {
                                                 children: [
                                                     Expanded(
                                                         child: Text(
-                                                            '${formatMoney(shown.amount, shown.currency)}${t.hotels_perNight}',
+                                                            // An unpriced stay says so rather than advertising a room
+                                                            // at zero: the catalogue phase reaches the screen before the
+                                                            // supplier has quoted anything, and most of it is then withdrawn.
+                                                            hotel.priceKnown
+                                                                ? '${formatMoney(shown.amount, shown.currency)}${t.hotels_perNight}'
+                                                                : t.hotels_results_loadingPrices,
                                                             maxLines: 1,
                                                             overflow: TextOverflow.ellipsis,
                                                             style: TextStyle(fontSize: 17, color: skin.muted),

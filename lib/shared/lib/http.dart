@@ -30,9 +30,16 @@ class HttpRequestOptions {
 
 class HttpClientAdapter {
   HttpClientAdapter({http_pkg.Client? client})
-      : _client = client ?? http_pkg.Client();
+      : _client = client ?? http_pkg.Client(),
+        _clientWasGiven = client != null;
 
   final http_pkg.Client _client;
+
+  /// Whether [_client] came from outside, which is how a test installs a fake one.
+  ///
+  /// Only [openEventStream] asks: it otherwise opens a client of its own, and in a test that
+  /// would walk past the fake and dial the real network.
+  final bool _clientWasGiven;
 
   Future<dynamic> request(
     String method,
@@ -360,30 +367,44 @@ class HttpClientAdapter {
   /// read it as it arrives. Parsing the frames and reconnecting are the caller's business. A
   /// status other than 200 is answered with an [ApiError] carrying it — a 204 in particular means
   /// "nothing to follow yet", which is not a failure to retry.
+  /// [method] and [body] because not every stream is a GET. The hotel search stream is a POST:
+  /// its query is a JSON object of dates, occupancy and geography, which is too long and too
+  /// structured to put in a URL, and api-v2 reads it from the body exactly as the blocking
+  /// search does.
   Future<EventLines> openEventStream(
     String url, {
+    String method = 'GET',
+    Object? body,
     HttpRequestOptions options = const HttpRequestOptions(),
   }) async {
-    final client = http_pkg.Client();
-    final req = http_pkg.Request('GET', _uri(url))
+    // A client of its own, so hanging up ends only this connection and never a request that
+    // happens to share the app's. An injected one is the exception: a test installs it to be
+    // used, and closing it is that test's business rather than this stream's.
+    final client = _clientWasGiven ? _client : http_pkg.Client();
+    void hangUp() { if (!_clientWasGiven) client.close(); }
+    final req = http_pkg.Request(method, _uri(url))
       ..headers.addAll({..._authHeaders(options), 'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'});
+    if (body != null) {
+      req.headers['Content-Type'] = 'application/json';
+      req.body = jsonEncode(body);
+    }
     try {
       final res = await client.send(req).timeout(options.timeout);
       if (res.statusCode != 200) {
         await res.stream.drain<void>();
-        client.close();
+        hangUp();
         throw ApiError('Stream refused (HTTP ${res.statusCode})',
             category: _classify(res.statusCode), status: res.statusCode);
       }
       final lines = res.stream.transform(utf8.decoder).transform(const LineSplitter());
-      return EventLines(lines, client.close);
+      return EventLines(lines, hangUp);
     } on TimeoutException {
-      client.close();
+      hangUp();
       throw ApiError('Request timed out.', category: ErrorCategory.network);
     } on ApiError {
       rethrow;
     } catch (_) {
-      client.close();
+      hangUp();
       throw ApiError('Network error', category: ErrorCategory.network);
     }
   }

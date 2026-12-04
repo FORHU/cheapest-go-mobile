@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
@@ -71,8 +72,8 @@ class _PropertyHeroState extends State<PropertyHero> {
                         allowImplicitScrolling: true,
                         itemBuilder: (context, i) => _photos.isEmpty
                             ? ColoredBox(color: dark ? const Color(0xFF111827) : const Color(0xFFE2E8F0))
-                            : Image.network(
-                                _photos[i],
+                            : Image(
+                                image: CachedNetworkImageProvider(_photos[i]),
                                 fit: BoxFit.cover,
                                 loadingBuilder: galleryLoadingBuilder(GalleryLoading(
                                     background: dark ? const Color(0xFF111827) : const Color(0xFFE2E8F0),

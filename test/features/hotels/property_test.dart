@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import 'package:cheapest_go_mobile/features/hotels/components/room_selection.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
@@ -11,6 +12,18 @@ import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
 /// The failure this guards against is quiet: showing one price per room looks tidy and
 /// withdraws the refundable rate from sale, so a traveller who would have paid more for the
 /// right to cancel never learns it was for sale.
+/// The address an `Image` was pointed at, whichever provider is behind it.
+///
+/// These were `Image.network`, whose provider is a `NetworkImage`; they are now backed by
+/// `CachedNetworkImageProvider` so a photograph survives a restart instead of being fetched
+/// again. What these tests are about is which URL each room shows, and that is the same
+/// question either way — so the provider is read rather than asserted on.
+String imageUrlOf(ImageProvider provider) => switch (provider) {
+    CachedNetworkImageProvider(:final String url) => url,
+    NetworkImage(:final String url) => url,
+    _ => throw ArgumentError('not a network image provider: $provider'),
+};
+
 void main() {
     Offer offer({
         required String id,
@@ -173,7 +186,7 @@ void main() {
 
             final shown = tester
                 .widgetList<Image>(find.byType(Image))
-                .map((i) => (i.image as NetworkImage).url)
+                .map((i) => imageUrlOf(i.image))
                 .toSet();
 
             expect(shown, contains('https://cdn.test/deluxe-1.jpg'));
@@ -211,7 +224,7 @@ void main() {
 
             final shown = tester
                 .widgetList<Image>(find.byType(Image))
-                .map((i) => (i.image as NetworkImage).url)
+                .map((i) => imageUrlOf(i.image))
                 .toList();
 
             expect(shown, everyElement('https://cdn.test/hotel-cover.jpg'),

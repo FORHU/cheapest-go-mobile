@@ -234,7 +234,29 @@ jobs:
           # list, and one upload is assigned to all of them in a single edit — which is the
           # only way to reach two tracks, since a versionCode can be uploaded to Play once.
           tracks: ${{ env.TRACKS }}
-          status: completed
+          # `completed` on internal, `draft` above it — until the first release is published
+          # BY HAND in the Console.
+          #
+          # Play calls an app with no published release a draft app, and refuses a completed
+          # release on one:
+          #
+          #     Only releases with status draft may be created on draft app.
+          #
+          # That refusal does NOT cover the internal track, which is the part worth writing
+          # down. The runs say so plainly: #29 and #31 both uploaded `completed` to internal
+          # and were accepted; #30 sent the same `completed` to alpha and was turned away.
+          # Same app, same draft state, same bundle — only the track differed.
+          #
+          # So internal keeps publishing on its own, as it already did, and only closed
+          # testing and above queue a draft for somebody to finish. Reading the failure as
+          # "a draft app refuses `completed`" and sending every track to draft would have
+          # stopped internal auto-publishing, which is the one path that was never broken.
+          #
+          # Once Play has accepted a release this whole distinction lapses — no edit here:
+          #
+          #   gh variable set PLAY_RELEASE_STATUS -R FORHU/cheapest-go-mobile \
+          #     --env play-store --body completed
+          status: ${{ vars.PLAY_RELEASE_STATUS || (env.TRACKS == 'internal' && 'completed' || 'draft') }}
 
       # The record tag: only on a main push, only when this version has none yet, and only
       # after Play accepted the build — a tag for a release that never shipped is a lie.

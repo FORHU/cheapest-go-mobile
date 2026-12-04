@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/app_colors.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/app_radius.dart';
 import 'package:cheapest_go_mobile/shared/utils/format.dart';
@@ -134,11 +135,12 @@ class PhotoPlaceholder extends StatelessWidget {
             if (image == null)
               fallback
             else if (image!.startsWith('http://') || image!.startsWith('https://'))
-              Image.network(
-                image!,
+              Image(
+                // `maxWidth` on the provider, not `cacheWidth` on the widget: the decode-size
+                // hint moved with the bytes when these stopped coming from `Image.network`.
+                image: CachedNetworkImageProvider(image!, maxWidth: width == null ? 800 : (width! * 3).round()),
                 fit: BoxFit.cover,
                 semanticLabel: label,
-                cacheWidth: width == null ? 800 : (width! * 3).round(),
                 // The fallback stands in while the bytes are on their way, not only when they
                 // never come. Every picture in this app is fetched from a supplier's CDN —
                 // none is held locally — so "not here yet" is the common case, not the rare

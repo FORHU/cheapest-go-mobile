@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:cheapest_go_mobile/features/hotels/components/nearby_icons.dart';
@@ -350,8 +351,8 @@ class _PoiPhoto extends StatelessWidget {
         );
         if (uri == null) return icon;
 
-        final photo = Image.network(
-            uri.toString(),
+        final photo = Image(
+            image: CachedNetworkImageProvider(uri.toString()),
             fit: BoxFit.cover,
             width: double.infinity,
             height: 96,
