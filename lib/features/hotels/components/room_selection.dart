@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
@@ -317,8 +318,8 @@ class _RoomPhotosState extends State<_RoomPhotos> {
                         allowImplicitScrolling: true,
                         itemBuilder: (context, i) => GestureDetector(
                             onTap: () => _openGallery(context, i),
-                            child: Image.network(
-                                widget.photos[i],
+                            child: Image(
+                                image: CachedNetworkImageProvider(widget.photos[i]),
                                 fit: BoxFit.cover,
                                 // The same glyph as the error state, so a photograph on its way
                                 // and one that will never come look alike rather than the first
@@ -417,8 +418,8 @@ class _RoomGallery extends StatelessWidget {
                 allowImplicitScrolling: true,
                 itemBuilder: (context, i) => InteractiveViewer(
                     child: Center(
-                        child: Image.network(
-                            photos[i],
+                        child: Image(
+                            image: CachedNetworkImageProvider(photos[i]),
                             fit: BoxFit.contain,
                             // A spinner here rather than a glyph: the viewer is black and
                             // full-screen, so there is no card whose shape needs holding — the

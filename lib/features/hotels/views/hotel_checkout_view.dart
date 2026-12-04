@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -876,8 +877,8 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                     SizedBox(
                                         height: 180,
                                         width: double.infinity,
-                                        child: Image.network(
-                                            hotel.photos.first,
+                                        child: Image(
+                                            image: CachedNetworkImageProvider(hotel.photos.first),
                                             fit: BoxFit.cover,
                                             // The one picture on the screen where somebody is
                                             // about to pay. It should not be a blank panel

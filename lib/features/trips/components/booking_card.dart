@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import 'package:cheapest_go_mobile/shared/components/gallery_controls.dart';
 import 'package:cheapest_go_mobile/features/trips/lib/travel_documents.dart';
@@ -351,8 +352,8 @@ class _Shell extends StatelessWidget {
                         SizedBox(
                             height: 160,
                             width: double.infinity,
-                            child: Image.network(
-                                    image!,
+                            child: Image(
+                                    image: CachedNetworkImageProvider(image!),
                                     fit: BoxFit.cover,
                                     // Same panel as the error state: a trip's photograph is a
                                     // fetch like any other, and a blank card looks like a

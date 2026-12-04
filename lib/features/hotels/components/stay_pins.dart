@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import 'package:cheapest_go_mobile/shared/lib/hotel_image.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
@@ -130,10 +131,10 @@ class HotelPin extends StatelessWidget {
                             decoration: const BoxDecoration(gradient: _pinGradient),
                             child: const Icon(Icons.apartment_rounded, size: 16, color: Colors.white),
                         )
-                        : Image.network(
+                        : Image(
                             // A 34-point pin was being handed the same 150KB file as the
                             // property hero, and a map carries dozens of them at once.
-                            hotelImage(photo!, HotelImageSize.pin),
+                            image: CachedNetworkImageProvider(hotelImage(photo!, HotelImageSize.pin)),
                             fit: BoxFit.cover,
                             // The pin's own gradient while the photograph arrives, which is
                             // also what it falls back to if it never does. A pin is small and
