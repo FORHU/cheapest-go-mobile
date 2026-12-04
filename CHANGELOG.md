@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.8.1](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.8.0...cheapest_go_mobile-v1.8.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ci:** send only closed testing and above to Play as a draft ([1a0ede6](https://github.com/FORHU/cheapest-go-mobile/commit/1a0ede659ce54805a9ceb5780bb7c2e8b92e860f))
+* **ci:** send only closed testing and above to Play as a draft ([2927f11](https://github.com/FORHU/cheapest-go-mobile/commit/2927f11aad8f649ff359a3ca7c50ebf8e5ea6645))
+* **ci:** upload to Play as a draft release while the app is a draft ([40f5a56](https://github.com/FORHU/cheapest-go-mobile/commit/40f5a56bd5855127fb938b1940a3be23caa08aff))
+* **map:** open a cluster that holds a duplicated coordinate ([bc42af7](https://github.com/FORHU/cheapest-go-mobile/commit/bc42af724cc7b4f96da78a9be3e85ef348f33bd6))
+* **map:** open a cluster that holds a duplicated coordinate, and open it quickly ([0efcb41](https://github.com/FORHU/cheapest-go-mobile/commit/0efcb4116debd3392846fb323b3d5d2e8081358a))
+
+
+### Performance Improvements
+
+* **images:** cache photographs on disk, so a repeat view costs nothing ([3038c10](https://github.com/FORHU/cheapest-go-mobile/commit/3038c10b7d1fcb0d82126e4148e19c100fd26b8e))
+* **map:** paint a redraw's pins together, not one after another ([91cb35d](https://github.com/FORHU/cheapest-go-mobile/commit/91cb35de4b922e50a199d3203249e64b9b9faffa))
+* **stays:** read the search stream, so stays show in half a second not fifteen ([a778bd8](https://github.com/FORHU/cheapest-go-mobile/commit/a778bd8b2d2d5e6ffd712dd197df98ef9571fea1))
+* **stays:** stream the search, and cache photographs on disk ([2bb8b2a](https://github.com/FORHU/cheapest-go-mobile/commit/2bb8b2a173d713e3a10e3ef10f069c55ddb4df92))
+
 ## [1.8.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.7.0...cheapest_go_mobile-v1.8.0) (2026-12-03)
 
 
