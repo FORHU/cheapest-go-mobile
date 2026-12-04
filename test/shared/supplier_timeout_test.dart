@@ -24,6 +24,20 @@ class _Recorder extends HttpClientAdapter {
     return <String, dynamic>{};
   }
 
+  /// The stay search is a stream now, not a POST — it reads `/hotels/search/stream` so the
+  /// first stays reach the screen without waiting on the supplier. The wait still has to be
+  /// the supplier's, which is what this records.
+  @override
+  Future<EventLines> openEventStream(
+    String url, {
+    String method = 'GET',
+    Object? body,
+    HttpRequestOptions options = const HttpRequestOptions(),
+  }) async {
+    waits[url.split('?').first] = options.timeout;
+    return EventLines(Stream.fromIterable(const ['data: {"type":"done"}', '']), () {});
+  }
+
   @override
   Future<dynamic> post(
     String url, {
@@ -52,7 +66,7 @@ void main() {
   test('a stay search is allowed to take longer than the old default', () async {
     await catalog.fetchHotels('MNL');
 
-    final wait = client.waits['/api/v2/hotels/search'];
+    final wait = client.waits['/api/v2/hotels/search/stream'];
     expect(wait, isNotNull, reason: 'the search was not made');
     expect(wait!.inSeconds, greaterThan(const HttpRequestOptions().timeout.inSeconds));
     expect(wait.inSeconds, greaterThan(40));
@@ -72,6 +86,6 @@ void main() {
   test('and none of them waits past the edge', () async {
     await catalog.fetchHotels('MNL');
 
-    expect(client.waits['/api/v2/hotels/search']!.inSeconds, lessThan(100));
+    expect(client.waits['/api/v2/hotels/search/stream']!.inSeconds, lessThan(100));
   });
 }

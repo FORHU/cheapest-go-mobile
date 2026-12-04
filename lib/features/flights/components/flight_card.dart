@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:cheapest_go_mobile/features/flights/components/flight_chrome.dart';
@@ -406,8 +407,8 @@ class AirlineBadge extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: iata.isEmpty
           ? fallback
-          : Image.network(
-              'https://pics.avs.io/200/200/$iata.png',
+          : Image(
+              image: CachedNetworkImageProvider('https://pics.avs.io/200/200/$iata.png'),
               width: size,
               height: size,
               fit: BoxFit.contain,
