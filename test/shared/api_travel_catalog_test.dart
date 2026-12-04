@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http_pkg;
 import 'package:http/testing.dart';
@@ -7,6 +8,28 @@ import 'package:cheapest_go_mobile/shared/catalog/api_travel_catalog.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
 import 'package:cheapest_go_mobile/shared/lib/http.dart';
 import 'package:cheapest_go_mobile/shared/search/destinations_api.dart';
+
+/// An existing blocking-search mock, served as the stream api-v2 is now asked for.
+///
+/// The catalogue reads `/hotels/search/stream` rather than `/hotels/search`, because the answer
+/// arrives in phases and the first stays reach the screen in about half a second instead of the
+/// seven to fifteen the supplier takes. These tests are about what the catalogue makes of a
+/// payload, not about which protocol carried it, so each one keeps the payload it already
+/// declares and this reframes it as the frames the stream sends.
+///
+/// Anything that is not a 200 for the search passes straight through: a 404 has to stay a 404,
+/// because refusing the stream is how the offline fallback is reached.
+MockClient streamingSearch(Future<http_pkg.Response> Function(http_pkg.Request) handler) =>
+    MockClient((request) async {
+      final res = await handler(request);
+      if (res.statusCode != 200 || !request.url.path.contains('/hotels/search')) return res;
+      final payload = jsonDecode(res.body) as Map<String, dynamic>;
+      final frames = [
+        {'type': 'hotels', ...payload},
+        {'type': 'done'},
+      ].map((f) => 'data: ${jsonEncode(f)}\n\n').join();
+      return http_pkg.Response(frames, 200, headers: {'content-type': 'text/event-stream'});
+    });
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +43,7 @@ void main() {
 
     test('fetchHotels parses API payload, computes distance, and populates cache', () async {
       final mockHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           if (request.url.path.contains('/api/v2/hotels/search')) {
             final payload = jsonDecode(request.body) as Map<String, dynamic>;
             expect(payload['destination'], 'Manila');
@@ -86,6 +109,11 @@ void main() {
       expect(syncHotels.first.name, 'Grand Hyatt Manila Live');
       expect(catalog.hotel('h-live-01')?.name, 'Grand Hyatt Manila Live');
 
+      // The offline copy is written when the stream says it is done, which is after the future
+      // resolved on the first batch — so the whole answer has to be waited for, not just the
+      // first of it.
+      await catalog.settled('MNL');
+
       // Verify SharedPreferences has cached the result
       final cachedRaw = prefs.getString('cheapestgo_cache_hotels_MNL');
       expect(cachedRaw, isNotNull);
@@ -105,7 +133,7 @@ void main() {
     Future<Map<String, dynamic>> bodySentFor(DestinationSuggestion at) async {
       late Map<String, dynamic> sent;
       final mockHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           if (!request.url.path.contains('/api/v2/hotels/search')) {
             return http_pkg.Response('Not Found', 404);
           }
@@ -164,7 +192,7 @@ void main() {
     // payload the server never sends while the handset was unchanged. Hence the real keys.
     test('a room priced for the stay is held as a nightly rate, not the total', () async {
       final mockHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           if (!request.url.path.contains('/api/v2/hotels/search')) {
             return http_pkg.Response('Not Found', 404);
           }
@@ -213,7 +241,7 @@ void main() {
 
     test('fetchHotel property details enriches hotel with description and rooms', () async {
       final mockHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           if (request.url.path.contains('/api/v2/hotels/property/h-live-01')) {
             final responseBody = {
               'content': {
@@ -256,7 +284,7 @@ void main() {
 
     test('fetchFlights parses API flight search offers and caches them', () async {
       final mockHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           if (request.url.path.contains('/api/v2/flights/search')) {
             final payload = jsonDecode(request.body) as Map<String, dynamic>;
             expect(payload['origin'], 'SIN');
@@ -351,7 +379,7 @@ void main() {
 
       Map<String, dynamic>? sent;
       final mockHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           sent = jsonDecode(request.body) as Map<String, dynamic>;
           final body = {
             'offers': [
@@ -383,7 +411,7 @@ void main() {
   group('ApiTravelCatalog - Offline Fallback & Cache', () {
     test('when network fails, returns saved results from SharedPreferences with offline flag', () async {
       final failingHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           throw Exception('Network unreachable (Offline)');
         }),
       );
@@ -428,7 +456,7 @@ void main() {
     // the results for Seoul. A stay shown as bookable has to be one a supplier will honour.
     test('when network fails and cache is empty, stays answer nothing — never invented rooms', () async {
       final failingHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           throw Exception('Network timeout');
         }),
       );
@@ -446,7 +474,7 @@ void main() {
     // over by a cache saved from an earlier search of the same city.
     test('an empty answer is returned as empty, not replaced by the cache', () async {
       final emptyHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           return http_pkg.Response('{"data":[],"allMappable":[],"totalCount":0}', 200,
               headers: {'content-type': 'application/json'});
         }),
@@ -490,7 +518,7 @@ void main() {
     // same rule, so this is no longer the exception it was written as.
     test('when network fails and cache is empty, flights answer nothing — never invented fares', () async {
       final failingHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           throw Exception('Network timeout');
         }),
       );
@@ -539,7 +567,7 @@ void main() {
 
     Future<List<Hotel>> search(List<Map<String, dynamic>> rows) async {
       final mockHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           if (request.url.path.contains('/api/v2/hotels/search')) {
             return http_pkg.Response(jsonEncode({'data': rows}), 200,
                 headers: {'content-type': 'application/json'});
@@ -608,7 +636,7 @@ void main() {
 
     Future<Hotel?> property(List<Map<String, dynamic>> rooms) async {
       final mockHttp = HttpClientAdapter(
-        client: MockClient((request) async {
+        client: streamingSearch((request) async {
           if (request.url.path.contains('/api/v2/hotels/property/h-rooms')) {
             return http_pkg.Response(
               jsonEncode({
@@ -699,71 +727,135 @@ void main() {
 /// answer says so with `partial` and `retryAfterMs`. Two things follow, and both are easy to
 /// get wrong in ways nobody would see: the app has to know to come back, and it must not file
 /// a third of a city away as that city's offline snapshot.
+/// A search that is still collecting when it first answers.
+///
+/// A city is more hotel codes than the supplier takes in one request, so api-v2 answers after
+/// the first round and finishes the others behind that answer. On the blocking endpoint it said
+/// so with `partial` and `retryAfterMs`, and the catalogue came back a second time for the rest.
+///
+/// The stream says it differently and better: `done` goes out before the collecting pass — it is
+/// what stops the spinner — and carries `collecting: true` to mean the connection stays open and
+/// the rest arrives on it. Nothing has to ask twice, so `completionDue` is always null now.
+///
+/// What must not be lost in that change: returning on `done` would discard every stay the first
+/// pass missed, which on a truncated city is most of them.
+/// Frames, and then the connection going away mid-collection.
+Stream<List<int>> _droppedAfter(String body) async* {
+  yield utf8.encode(body);
+  throw const SocketException('connection closed mid-collection');
+}
+
 void _partialSuite() {
-  group('a partial answer', () {
-    Map<String, dynamic> body({required bool partial}) => {
-          'data': [
-            {
-              'hotelId': 'h1',
-              'name': 'First Round Inn',
-              'city': 'Manila',
-              'lat': 14.55,
-              'lng': 121.02,
-              'roomTypes': [
-                {'offerId': 'o1', 'roomName': 'Queen', 'price': 2000},
-              ],
-            },
+  group('a search still collecting', () {
+    /// api-v2's frames, written out, because this suite is about the order they arrive in.
+    String frames(List<Map<String, Object?>> events) =>
+        events.map((e) => 'data: ${jsonEncode(e)}\n\n').join();
+
+    Map<String, Object?> stay(String id, String name) => {
+          'hotelId': id,
+          'name': name,
+          'city': 'Manila',
+          'lat': 14.55,
+          'lng': 121.02,
+          'roomTypes': [
+            {'offerId': 'o-$id', 'roomName': 'Queen', 'price': 2000},
           ],
-          if (partial) ...{'partial': true, 'retryAfterMs': 4000},
         };
 
-    test('is reported as still collecting, with how long to wait', () async {
+    ApiTravelCatalog catalogServing(String body) => ApiTravelCatalog(
+          client: HttpClientAdapter(
+            client: MockClient((_) async => http_pkg.Response(body, 200,
+                headers: {'content-type': 'text/event-stream'})),
+          ),
+        );
+
+    test('answers on the first pass without waiting for the rest', () async {
       SharedPreferences.setMockInitialValues({});
-      final catalog = ApiTravelCatalog(
-        client: HttpClientAdapter(
-          client: MockClient((_) async => http_pkg.Response(
-              jsonEncode(body(partial: true)), 200,
-              headers: {'content-type': 'application/json'})),
-        ),
-      );
+      final catalog = catalogServing(frames([
+        {'type': 'hotels', 'data': [stay('h1', 'First Round Inn')]},
+        {'type': 'done', 'collecting': true},
+        {'type': 'hotels', 'data': [stay('h2', 'Second Round Lodge')]},
+      ]));
 
-      await catalog.fetchHotels('MNL', at: null);
+      final first = await catalog.fetchHotels('MNL', at: null);
 
-      expect(catalog.completionDue('MNL'), const Duration(milliseconds: 4000));
+      expect(first.map((h) => h.name), ['First Round Inn'],
+          reason: 'the first answer is the first pass, not the whole city');
     });
 
-    test('a whole answer is not', () async {
+    test('keeps reading after a collecting done, rather than stopping on it', () async {
       SharedPreferences.setMockInitialValues({});
-      final catalog = ApiTravelCatalog(
-        client: HttpClientAdapter(
-          client: MockClient((_) async => http_pkg.Response(
-              jsonEncode(body(partial: false)), 200,
-              headers: {'content-type': 'application/json'})),
-        ),
-      );
+      final catalog = catalogServing(frames([
+        {'type': 'hotels', 'data': [stay('h1', 'First Round Inn')]},
+        {'type': 'done', 'collecting': true},
+        {'type': 'hotels', 'data': [stay('h2', 'Second Round Lodge')]},
+      ]));
 
       await catalog.fetchHotels('MNL', at: null);
+      await catalog.settled('MNL');
 
-      expect(catalog.completionDue('MNL'), isNull);
+      expect(catalog.hotelsNear('MNL').map((h) => h.name),
+          containsAll(['First Round Inn', 'Second Round Lodge']),
+          reason: 'stopping at `done` would lose everything the first pass missed');
+    });
+
+    test('nothing is left for the screen to come back for', () async {
+      SharedPreferences.setMockInitialValues({});
+      final catalog = catalogServing(frames([
+        {'type': 'hotels', 'data': [stay('h1', 'First Round Inn')]},
+        {'type': 'done', 'collecting': true},
+      ]));
+
+      await catalog.fetchHotels('MNL', at: null);
+      await catalog.settled('MNL');
+
+      expect(catalog.completionDue('MNL'), isNull,
+          reason: 'the stream delivers the rest itself; asking again is the old mechanism');
     });
 
     /// The one that would be invisible: a third of Manila, saved, and served back whole the
     /// next time the handset is offline — with nothing on screen to say it is a third.
-    test('is never kept as the offline snapshot', () async {
+    ///
+    /// The stream closing is what ends a search, so a close after a collecting `done` is a
+    /// complete answer and is kept. A connection that *drops* mid-collection is not, and that
+    /// is the case worth holding down: it looks identical from here apart from the error.
+    test('a dropped connection is not kept offline', () async {
       SharedPreferences.setMockInitialValues({});
       final catalog = ApiTravelCatalog(
         client: HttpClientAdapter(
-          client: MockClient((_) async => http_pkg.Response(
-              jsonEncode(body(partial: true)), 200,
-              headers: {'content-type': 'application/json'})),
+          client: MockClient.streaming((_, _) async => http_pkg.StreamedResponse(
+                _droppedAfter(frames([
+                  {'type': 'hotels', 'data': [stay('h1', 'First Round Inn')]},
+                  {'type': 'done', 'collecting': true},
+                ])),
+                200,
+                headers: {'content-type': 'text/event-stream'},
+              )),
         ),
       );
 
-      await catalog.fetchHotels('MNL', at: null);
+      // The first pass still answers: those stays are real and bookable.
+      final first = await catalog.fetchHotels('MNL', at: null);
+      expect(first.map((h) => h.name), ['First Round Inn']);
+      await catalog.settled('MNL');
 
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('cheapestgo_cache_hotels_MNL'), isNull,
-          reason: 'only a complete answer is worth remembering offline');
+          reason: 'a half-collected city must not become the saved snapshot of all of it');
+    });
+
+    test('a whole answer is kept offline', () async {
+      SharedPreferences.setMockInitialValues({});
+      final catalog = catalogServing(frames([
+        {'type': 'hotels', 'data': [stay('h1', 'First Round Inn')]},
+        {'type': 'done'},
+      ]));
+
+      await catalog.fetchHotels('MNL', at: null);
+      await catalog.settled('MNL');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('cheapestgo_cache_hotels_MNL'), contains('First Round Inn'));
     });
   });
 }

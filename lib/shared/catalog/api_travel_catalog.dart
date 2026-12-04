@@ -65,6 +65,14 @@ class ApiTravelCatalog implements TravelCatalog {
   /// asking again for the whole of it. Cleared as soon as a complete answer arrives.
   final Map<String, Duration> _completionDue = {};
 
+  /// The rest of a search that is still arriving, by search key.
+  ///
+  /// [fetchHotels] resolves on the first batch, so its future says nothing about the phases
+  /// after it. Nothing in the app awaits this — the screen is told through `onUpdate` instead —
+  /// but a caller that needs the whole answer rather than the first of it has no other way to
+  /// wait, and a test asserting on what was saved for offline is exactly that caller.
+  final Map<String, Future<void>> _collecting = {};
+
   Future<SharedPreferences> _getPrefs() async => _prefs ??= await SharedPreferences.getInstance();
 
   @override
@@ -108,6 +116,9 @@ class ApiTravelCatalog implements TravelCatalog {
   @override
   Duration? completionDue(String key) => _completionDue[key];
 
+  /// Completes once a search has finished arriving; immediately, if none is in flight.
+  Future<void> settled(String key) => _collecting[key] ?? Future<void>.value();
+
   static String _formatDate(DateTime d) {
     final y = d.year.toString().padLeft(4, '0');
     final m = d.month.toString().padLeft(2, '0');
@@ -149,6 +160,7 @@ class ApiTravelCatalog implements TravelCatalog {
     DateTime? checkOut,
     int? adults,
     DestinationSuggestion? at,
+    void Function()? onUpdate,
   }) async {
     final ap = airport(airportCode);
     if (ap == null) return const [];
@@ -189,55 +201,7 @@ class ApiTravelCatalog implements TravelCatalog {
     };
 
     try {
-      final res = await _client.post(
-        '/api/v2/hotels/search',
-        body: body,
-        options: _supplierTimeout,
-      );
-
-      final list = <Hotel>[];
-      if (res is Map<String, dynamic> && res['data'] is List) {
-        for (final item in (res['data'] as List)) {
-          if (item is Map<String, dynamic>) {
-            final h = _parseHotelFromSearch(item, ap);
-            list.add(h);
-            _hotelById[h.id] = h;
-          }
-        }
-      }
-
-      // The supplier answered. Zero stays is an answer — it had nothing for these dates — and
-      // it is returned as one. Falling through to the cache or the catalogue here is what made
-      // an outage indistinguishable from a sold-out city (#73).
-      list.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
-      _hotelsByAirport[key] = list;
-      _offlineKeys.remove(key);
-
-      // The first of several supplier rounds, with the rest still being collected.
-      //
-      // A city is more hotel codes than the supplier takes in one request, so api-v2 can answer
-      // after the first round and finish the others behind the response — about a third of the
-      // stays in about a third of the time. It is not an error and it is not a truncated
-      // answer: asking the supplier again would be wrong. Asking *us* again after
-      // `retryAfterMs` is right, and is served from cache.
-      final partial = res is Map<String, dynamic> && res['partial'] == true;
-      if (partial) {
-        final ms = (res['retryAfterMs'] as num?)?.toInt() ?? 6000;
-        _completionDue[key] = Duration(milliseconds: ms);
-      } else {
-        _completionDue.remove(key);
-      }
-
-      // A partial answer is never kept for offline. It would become this city's saved snapshot
-      // — a third of it, with nothing to say so — and be served back on the next flight mode.
-      if (list.isNotEmpty && !partial) {
-        // Persist to local disk cache for offline access. Only a real answer is worth keeping:
-        // caching an empty one would serve "nothing here" back after the supplier recovers.
-        final prefs = await _getPrefs();
-        final raw = jsonEncode(list.map((h) => h.toJson()).toList());
-        await prefs.setString('cheapestgo_cache_hotels_$key', raw);
-      }
-      return list;
+      return await _streamSearch(key: key, body: body, ap: ap, onUpdate: onUpdate);
     } catch (_) {
       // Could not ask at all. Stays saved from an earlier answer to *this same search* are the
       // one honest substitute, and they are marked offline so the screen can say they are not
@@ -266,6 +230,189 @@ class ApiTravelCatalog implements TravelCatalog {
     // the demo catalogue: the screen can say "we could not look", which is true, instead of
     // "here are ten hotels", which was not (#73).
     throw StateError('Hotel search is unavailable for $key and nothing is saved offline.');
+  }
+
+  /// The search as it arrives, instead of all at once when the supplier has finished.
+  ///
+  /// `/hotels/search` answers only once TravelgateX has, measured on 2026-12-04 against Seoul
+  /// at 7–15s. Almost none of that is ours: the same search served from api-v2's cache came
+  /// back in 0.2s, so api-v2's own work is about a fiftieth of the wait and the rest is
+  /// sitting on the supplier. `/hotels/search/stream` sends the same answer in phases:
+  ///
+  /// | at      | event  | what                                       |
+  /// |---------|--------|--------------------------------------------|
+  /// | 0.50 s  | hotels | 954 stays api-v2 already holds, unpriced   |
+  /// | 11.47 s | prices | 39 of them priced by the supplier          |
+  /// | 11.47 s | remove | 946 the supplier had nothing for           |
+  /// | 12.05 s | done   |                                            |
+  ///
+  /// So the future returned here completes on the first batch — half a second rather than
+  /// fifteen — and everything after it reaches the screen through [onUpdate]. That works
+  /// because the catalogue, not the view, is where the list lives: `hotelsNear` is what the
+  /// results view reads, and it re-reads whenever [onUpdate] fires. app-v2's search page has
+  /// consumed this endpoint since before mobile existed; this is the same answer on mobile.
+  ///
+  /// A stay from the catalogue phase carries no price, so [Hotel.priceKnown] is false and the
+  /// card says it is still being priced rather than printing a zero. Most of them are then
+  /// removed, which is why saying so matters: 946 of 954 above were never bookable.
+  Future<List<Hotel>> _streamSearch({
+    required String key,
+    required Map<String, Object?> body,
+    required Airport ap,
+    void Function()? onUpdate,
+  }) async {
+    final stream = await _client.openEventStream(
+      '/api/v2/hotels/search/stream',
+      method: 'POST',
+      body: body,
+      options: _supplierTimeout,
+    );
+
+    /// The last JSON api-v2 sent for each stay, by id.
+    ///
+    /// Kept so a `prices` or `content` event can be merged into it and the whole stay re-parsed,
+    /// rather than a second patching path growing up beside [_parseHotelFromSearch]. One parser,
+    /// fed more than once — a price arriving has to produce the same `Hotel` a priced search
+    /// would have.
+    final raw = <String, Map<String, dynamic>>{};
+    final live = <String, Hotel>{};
+    final answered = Completer<List<Hotel>>();
+
+    List<Hotel> publish() {
+      final list = live.values.toList()
+        ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+      _hotelsByAirport[key] = list;
+      _offlineKeys.remove(key);
+      // Before the future resolves, resolving it *is* the notification; after, this is the only
+      // one there is.
+      if (answered.isCompleted) onUpdate?.call();
+      return list;
+    }
+
+    void absorb(Map<String, dynamic> item) {
+      final id = item['hotelId']?.toString() ?? item['id']?.toString();
+      if (id == null || id.isEmpty) return;
+      final merged = {...?raw[id], ...item};
+      raw[id] = merged;
+      final h = _parseHotelFromSearch(merged, ap);
+      live[h.id] = h;
+      _hotelById[h.id] = h;
+    }
+
+    void absorbList(Object? data) {
+      for (final item in (data as List? ?? const [])) {
+        if (item is Map<String, dynamic>) absorb(item);
+      }
+    }
+
+    Future<void> pump() async {
+      try {
+        await for (final line in stream.lines) {
+          if (!line.startsWith('data: ')) continue;
+          final event = jsonDecode(line.substring(6));
+          if (event is! Map<String, dynamic>) continue;
+
+          switch (event['type']) {
+            // Stays: api-v2's own catalogue first, then any the supplier returned that it did
+            // not already hold.
+            case 'hotels':
+            case 'instant':
+              absorbList(event['data']);
+              final list = publish();
+              if (!answered.isCompleted) answered.complete(list);
+
+            // What the supplier charges, for stays already on screen without a price.
+            case 'prices':
+              absorbList(event['data']);
+              publish();
+
+            // The supplier had nothing for these dates.
+            case 'remove':
+              for (final id in (event['ids'] as List? ?? const [])) {
+                final s = id.toString();
+                live.remove(s);
+                raw.remove(s);
+              }
+              publish();
+
+            // Names and photographs for stays the catalogue held neither for.
+            case 'content':
+              final patches = event['data'];
+              if (patches is Map<String, dynamic>) {
+                for (final entry in patches.entries) {
+                  final patch = entry.value;
+                  if (patch is Map<String, dynamic>) absorb({'id': entry.key, ...patch});
+                }
+              }
+              publish();
+
+            // Off sale, which is a different answer from a city with nothing in it. Returned as
+            // the empty list it is; `staysUnderMaintenance` is what the screen reads for the why.
+            case 'maintenance':
+              if (!answered.isCompleted) answered.complete(publish());
+              return;
+
+            case 'error':
+              if (!answered.isCompleted) {
+                answered.completeError(
+                    StateError(event['message']?.toString() ?? 'Hotel search failed.'));
+              }
+              return;
+
+            // `done` is emitted BEFORE the collecting pass, not after it: it is what stops the
+            // spinner, and a traveller has a usable answer the moment the first supplier pass
+            // lands. `collecting: true` says the stream stays open and the rest is still coming,
+            // so this is not the end — returning here would have thrown away every stay the
+            // first pass missed, which on a truncated city is most of them.
+            case 'done':
+              final list = publish();
+              if (!answered.isCompleted) answered.complete(list);
+              if (event['collecting'] == true) break;
+              await _saveOffline(key, list);
+              return;
+          }
+        }
+
+        // The server closed the stream. After a collecting pass that is the whole answer, so it
+        // is worth saving; a dropped connection throws instead and is caught below, which is how
+        // a half-collected city avoids becoming the saved snapshot of a whole one.
+        final whole = publish();
+        if (!answered.isCompleted) answered.complete(whole);
+        await _saveOffline(key, whole);
+      } catch (err) {
+        // Before the first batch this is a failed search, and `fetchHotels` falls back to what
+        // was saved. After it, the stays on screen are real and a dropped connection must not
+        // replace them with an offline snapshot.
+        if (!answered.isCompleted) answered.completeError(err);
+      } finally {
+        stream.close();
+        // The stream collects every round itself, so there is nothing left for the results view
+        // to come back for.
+        _completionDue.remove(key);
+      }
+    }
+
+    // Kept, not dropped: [settled] is how a caller waits for the phases after the first.
+    _collecting[key] = pump();
+    return answered.future;
+  }
+
+  /// This search's answer, for the next time it cannot be asked.
+  ///
+  /// Only a complete one. An empty answer would serve "nothing here" back after the supplier
+  /// recovers, and a half-collected one would become the city's saved snapshot with nothing to
+  /// say it was a third of it.
+  Future<void> _saveOffline(String key, List<Hotel> list) async {
+    if (list.isEmpty) return;
+    try {
+      final prefs = await _getPrefs();
+      await prefs.setString(
+        'cheapestgo_cache_hotels_$key',
+        jsonEncode(list.map((h) => h.toJson()).toList()),
+      );
+    } catch (_) {
+      // Saving for later is a convenience; failing to is not this search's problem.
+    }
   }
 
   @override

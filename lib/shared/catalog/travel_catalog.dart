@@ -265,6 +265,14 @@ class Hotel {
   /// Lowest nightly rate across the rooms.
   int get fromRate => rooms.isEmpty ? 0 : rooms.map((r) => r.nightlyRate).reduce((a, b) => a < b ? a : b);
 
+  /// Whether the supplier has priced this stay yet.
+  ///
+  /// A search answers in phases: the stays api-v2 already holds arrive first, unpriced, and the
+  /// supplier's prices follow several seconds later. An unpriced stay parses to a single room at
+  /// zero, so without this a card would advertise a room for nothing — and most of these stays
+  /// are then withdrawn, the supplier having had nothing for the dates.
+  bool get priceKnown => fromRate > 0;
+
   bool get hasShuttle => tags.contains(kTagShuttle);
 
   /// Cover first, then two room shots (live photos if available, else mock photos).
@@ -537,6 +545,13 @@ abstract class TravelCatalog {
     DateTime? checkOut,
     int? adults,
     DestinationSuggestion? at,
+    /// Called each time more of the answer arrives, after the future has already resolved.
+    ///
+    /// The stays come in phases — the ones already held first, then the supplier's prices, then
+    /// what the first supplier round missed — and the future resolves on the first of them so a
+    /// person is not watching a spinner for fifteen seconds. Everything after it is announced
+    /// here. A caller that ignores it still gets a correct first answer, only not the rest.
+    void Function()? onUpdate,
   });
 
   /// Asynchronously fetches detailed property information for [id].
@@ -581,6 +596,13 @@ class MockTravelCatalog implements TravelCatalog {
     DateTime? checkOut,
     int? adults,
     DestinationSuggestion? at,
+    /// Called each time more of the answer arrives, after the future has already resolved.
+    ///
+    /// The stays come in phases — the ones already held first, then the supplier's prices, then
+    /// what the first supplier round missed — and the future resolves on the first of them so a
+    /// person is not watching a spinner for fifteen seconds. Everything after it is announced
+    /// here. A caller that ignores it still gets a correct first answer, only not the rest.
+    void Function()? onUpdate,
     // The fixtures are filed by airport, so a destination search falls back to the airport's
     // stays rather than answering nothing.
   }) async =>
@@ -758,6 +780,13 @@ class DefaultTravelCatalog implements TravelCatalog {
     DateTime? checkOut,
     int? adults,
     DestinationSuggestion? at,
+    /// Called each time more of the answer arrives, after the future has already resolved.
+    ///
+    /// The stays come in phases — the ones already held first, then the supplier's prices, then
+    /// what the first supplier round missed — and the future resolves on the first of them so a
+    /// person is not watching a spinner for fifteen seconds. Everything after it is announced
+    /// here. A caller that ignores it still gets a correct first answer, only not the rest.
+    void Function()? onUpdate,
   }) =>
       delegate.fetchHotels(
         airportCode,
@@ -765,6 +794,7 @@ class DefaultTravelCatalog implements TravelCatalog {
         checkOut: checkOut,
         adults: adults,
         at: at,
+        onUpdate: onUpdate,
       );
 
   @override

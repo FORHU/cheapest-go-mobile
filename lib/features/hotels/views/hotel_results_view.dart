@@ -96,6 +96,10 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 checkOut: s.checkOut,
                 adults: s.adults,
                 at: s.destination,
+                // The answer arrives in phases and this is every phase after the first. The
+                // list itself lives in the catalogue, which `_all` reads straight through to,
+                // so there is nothing to carry here, only the fact that it changed.
+                onUpdate: () { if (mounted) setState(() {}); },
             )
             .then((_) {
                 if (mounted) setState(() => _loading = false);
