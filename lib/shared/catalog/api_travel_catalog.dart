@@ -274,14 +274,6 @@ class ApiTravelCatalog implements TravelCatalog {
     /// rather than a second patching path growing up beside [_parseHotelFromSearch]. One parser,
     /// fed more than once — a price arriving has to produce the same `Hotel` a priced search
     /// would have.
-    /// How many stays the server said this search has, from the last `done` frame.
-    ///
-    /// The difference between an empty city and a broken client. If the server answers with a
-    /// count and this side finishes holding none of them, the stays were dropped somewhere
-    /// between the socket and [live] — which is a failure, and must not be drawn as though the
-    /// city were empty.
-    var serverTotal = 0;
-
     final raw = <String, Map<String, dynamic>>{};
     final live = <String, Hotel>{};
     final answered = Completer<List<Hotel>>();
@@ -327,11 +319,7 @@ class ApiTravelCatalog implements TravelCatalog {
             case 'instant':
               absorbList(event['data']);
               final list = publish();
-              // Only a batch with something in it settles the search. An empty one resolved
-              // the future while the supplier phases were still to come, and the screen drew
-              // "no accommodations found" over a search that was still running — and kept it
-              // there, because nothing later can un-answer an answered future.
-              if (list.isNotEmpty && !answered.isCompleted) answered.complete(list);
+              if (!answered.isCompleted) answered.complete(list);
 
             // What the supplier charges, for stays already on screen without a price.
             case 'prices':
@@ -377,13 +365,9 @@ class ApiTravelCatalog implements TravelCatalog {
             // so this is not the end — returning here would have thrown away every stay the
             // first pass missed, which on a truncated city is most of them.
             case 'done':
-              serverTotal = _asInt(event['totalCount']) ?? serverTotal;
               final list = publish();
-              if (event['collecting'] == true) {
-                if (list.isNotEmpty && !answered.isCompleted) answered.complete(list);
-                break;
-              }
-              _settle(answered, list, serverTotal, key);
+              if (!answered.isCompleted) answered.complete(list);
+              if (event['collecting'] == true) break;
               await _saveOffline(key, list);
               return;
           }
@@ -393,13 +377,9 @@ class ApiTravelCatalog implements TravelCatalog {
         // is worth saving; a dropped connection throws instead and is caught below, which is how
         // a half-collected city avoids becoming the saved snapshot of a whole one.
         final whole = publish();
-        _settle(answered, whole, serverTotal, key);
+        if (!answered.isCompleted) answered.complete(whole);
         await _saveOffline(key, whole);
       } catch (err) {
-        // Said out loud. This used to end here in silence: `completeError` and nothing else, so
-        // a search that broke looked exactly like a city with no hotels, on the screen and in
-        // the logs alike. One line is what turns that into a five-minute diagnosis.
-        debugPrint('[stays] search "$key" failed: $err');
         // Before the first batch this is a failed search, and `fetchHotels` falls back to what
         // was saved. After it, the stays on screen are real and a dropped connection must not
         // replace them with an offline snapshot.
@@ -415,37 +395,6 @@ class ApiTravelCatalog implements TravelCatalog {
     // Kept, not dropped: [settled] is how a caller waits for the phases after the first.
     _collecting[key] = pump();
     return answered.future;
-  }
-
-  /// An integer from JSON, or null when the value is not one.
-  ///
-  /// `as num?` throws on a String, and a cast that throws inside the stream loop would take the
-  /// whole search down — which is the class of failure this file is being taught to report.
-  int? _asInt(Object? v) => switch (v) {
-        final num n => n.toInt(),
-        final String t => int.tryParse(t),
-        _ => null,
-      };
-
-  /// Finishes a search, telling an empty city apart from a search whose stays went missing.
-  ///
-  /// The server states its own count on `done`. If it found stays and this side ends up holding
-  /// none of them, they were lost between the socket and the list — a parse that threw, a filter
-  /// that took everything, a frame that never arrived. That is a failure and the screen has a
-  /// state for it ("we could not reach the suppliers"), which is honest. Resolving with the empty
-  /// list instead draws "no accommodations found", which tells a traveller the city is full when
-  /// nobody successfully asked it — the same confusion #73 fixed for a search that threw, now
-  /// closed for one that quietly returns nothing.
-  void _settle(Completer<List<Hotel>> answered, List<Hotel> list, int serverTotal, String key) {
-    if (answered.isCompleted) return;
-    if (list.isEmpty && serverTotal > 0) {
-      debugPrint('[stays] search "$key": server answered $serverTotal stays, none survived');
-      answered.completeError(
-        StateError('Search for $key answered $serverTotal stays but none reached the list.'),
-      );
-      return;
-    }
-    answered.complete(list);
   }
 
   /// This search's answer, for the next time it cannot be asked.

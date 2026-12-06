@@ -22,11 +22,6 @@
 /// the source is 1000×667 and nothing larger exists.
 library;
 
-import 'dart:async';
-
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/painting.dart';
-
 /// A size the CDN will actually serve. See the table above.
 enum HotelImageSize {
     /// 120×120. For a map pin or any thumbnail under about 40 points.
@@ -54,38 +49,7 @@ enum HotelImageSize {
 /// it must not rewrite. Guessing at a stranger's path shape would turn a working photograph
 /// into a 404, which is worse than a large one.
 String hotelImage(String url, HotelImageSize size) {
-    final uri = Uri.tryParse(url);
-    if (uri == null || uri.host != 'cdn.worldota.net' || !uri.path.startsWith('/t/')) return url;
+    if (!url.contains('cdn.worldota.net')) return url;
     // `/t/<something>/` — the segment ETG's own `{size}` placeholder fills.
     return url.replaceFirst(RegExp(r'/t/[^/]+/'), '/t/${size.token}/');
-}
-
-/// The native map needs a decoded image. Use the same disk cache as the property page,
-/// and fall back to the catalog URL if the supplier doesn't have the requested variant.
-Future<ImageInfo?> loadHotelMapPhoto(String source, HotelImageSize size) async {
-    for (final url in {hotelImage(source, size), source}) {
-        final ImageProvider provider = url.startsWith('assets/')
-            ? AssetImage(url)
-            : CachedNetworkImageProvider(url);
-        final resized = ResizeImage(
-            provider,
-            width: size == HotelImageSize.pin ? 120 : 800,
-            height: size == HotelImageSize.pin ? 120 : 800,
-            policy: ResizeImagePolicy.fit,
-        );
-        final stream = resized.resolve(ImageConfiguration.empty);
-        final result = Completer<ImageInfo?>();
-        late final ImageStreamListener listener;
-        listener = ImageStreamListener((info, _) {
-            stream.removeListener(listener);
-            result.complete(info);
-        }, onError: (Object error, StackTrace? stack) {
-            stream.removeListener(listener);
-            result.complete(null);
-        });
-        stream.addListener(listener);
-        final info = await result.future;
-        if (info != null) return info;
-    }
-    return null;
 }

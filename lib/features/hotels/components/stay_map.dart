@@ -4,19 +4,16 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb show Position;
 
-import 'package:cheapest_go_mobile/features/hotels/components/stay_card_layer.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_card_painter.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_map_card.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_pin_painter.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_pins.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
-import 'package:cheapest_go_mobile/shared/lib/hotel_image.dart';
 import 'package:cheapest_go_mobile/shared/utils/currency.dart';
 import 'package:cheapest_go_mobile/shared/utils/money.dart';
 
@@ -165,13 +162,11 @@ class _StayMapState extends State<StayMap> {
 
     /// The **Stay Card**, as the map's own annotation. Its own manager so that replacing the
     /// card as the gallery advances never disturbs the pins.
-    StayCardLayer? _cards;
+    PointAnnotationManager? _cards;
+    PointAnnotation? _card;
 
-    // Load only singles in view. A pan can expose another pin without changing its cluster.
-    final _pendingPhotos = <({_Marker marker, Size size, Future<void> Function() load})>[];
-    final _photoCache = <String, Uint8List>{};
-    int _photoWorkers = 0;
-    int _pinGeneration = 0;
+    /// Which group each annotation stands for, so a tap can name the stay.
+    final _byAnnotation = <String, _Marker>{};
 
     /// The markers as last drawn, with where each one was painted, so a press can be answered
     /// without asking the map anything.
@@ -262,21 +257,13 @@ class _StayMapState extends State<StayMap> {
     @override
     void dispose() {
         widget.card?.removeListener(_repaintCard);
-        _pendingPhotos.clear();
-        _pinGeneration++;
         _pins?.deleteAll();
-        _cards?.dispose();
+        _cards?.deleteAll();
         super.dispose();
     }
 
     Future<void> _onMapCreated(MapboxMap map) async {
-        _cards?.dispose();
-        _cards = null;
         _map = map;
-        _pins = null;
-        _drawn = null;
-        _pinGeneration++;
-        _pendingPhotos.clear();
         await map.scaleBar.updateSettings(ScaleBarSettings(enabled: false));
         await map.compass.updateSettings(CompassSettings(enabled: false));
         // Flat and north-up, always. The card over the selected pin is placed by projecting
@@ -293,9 +280,7 @@ class _StayMapState extends State<StayMap> {
         // The press order below matches: the card is tested before the pins, so what looks
         // topmost is what answers.
         _pins = await map.annotations.createPointAnnotationManager();
-        final cards = await map.annotations.createPointAnnotationManager();
-        if (!mounted || _map != map) return;
-        _cards = StayCardLayer(map.style, cards);
+        _cards = await map.annotations.createPointAnnotationManager();
 
         // One handler answers every press on this map.
         //
@@ -316,7 +301,7 @@ class _StayMapState extends State<StayMap> {
 
         await _frameHotels();
         await _redraw();
-        _repaintCard();
+        await _repaintCard();
     }
 
     /// Answers a press at [at], in the map's own logical pixels.
@@ -363,19 +348,6 @@ class _StayMapState extends State<StayMap> {
             return;
         }
         widget.onMapTap?.call();
-    }
-
-    int _galleryStep(Offset at) {
-        final card = widget.card;
-        final hotel = card?.hotel;
-        if (card == null || hotel == null || card.photos.length < 2) return 0;
-        final rect = _cardRect(hotel);
-        if (rect == null || !rect.contains(at)) return 0;
-        return switch (StayCardGeometry(photos: card.photos.length).hitTest(at - rect.topLeft)) {
-            StayCardPress.previous => -1,
-            StayCardPress.next => 1,
-            _ => 0,
-        };
     }
 
     /// Where the card is drawn, in the map's own logical pixels, or null when there is none or
@@ -531,7 +503,6 @@ class _StayMapState extends State<StayMap> {
 
         try {
             final camera = await map.getCameraState();
-            if (!mounted || _map != map) return;
             // Kept for the hit test, which has nothing else to go on until the camera first
             // moves — and a press that lands before any pan still has to find its pin.
             _camera = camera;
@@ -551,35 +522,23 @@ class _StayMapState extends State<StayMap> {
                 widget.currency,
                 widget.selectedId ?? '',
                 brightness,
-                painter.ratio,
-                t.localeName,
-                for (final marker in markers) ...[
-                    marker.hotels.map((h) => h.id).join('+'),
-                    marker.hotels.first.fromRate,
-                    marker.hotels.first.currency,
-                    marker.cover,
-                    marker.latitude,
-                    marker.longitude,
-                ],
+                for (final marker in markers) marker.hotels.map((h) => h.id).join('+'),
             ].join('|');
-            if (signature == _drawn) {
-                _loadVisiblePhotos();
-                return;
-            }
+            if (signature == _drawn) return;
 
             // What each marker's pin looks like, before any of them is painted.
             //
             // Painted once per distinct pin: expanding a cluster redraws the same pills at
             // every step, and a price does not change because the camera moved.
-            final faces = markers.map((marker) {
-                final badge = marker.hotels.length > 1 ? '${marker.hotels.length}' : '';
-                final lines = _linesFor(marker, t);
-                final chosen = marker.hotels.any((h) => h.id == widget.selectedId);
-                final key = '$badge|${lines.join('~')}|$chosen|$brightness|${painter.ratio}';
-                final cover = marker.cover;
-                return (marker: marker, badge: badge, lines: lines, chosen: chosen,
-                    key: key, cover: cover, photoKey: cover == null ? null : '$key|$cover');
-            }).toList();
+            final faces = [
+                for (final marker in markers)
+                    (
+                        marker: marker,
+                        badge: marker.hotels.length > 1 ? '${marker.hotels.length}' : '',
+                        lines: _linesFor(marker, t),
+                        chosen: marker.hotels.any((h) => h.id == widget.selectedId),
+                    ),
+            ];
 
             // Every pin this draw is missing, painted at once rather than one after another.
             //
@@ -596,8 +555,9 @@ class _StayMapState extends State<StayMap> {
             // is a count and a price — is painted once however often it appears.
             final wanted = <String, ({String badge, List<String> lines, bool chosen})>{};
             for (final face in faces) {
-                if (!_pinCache.containsKey(face.key)) {
-                    wanted[face.key] = (badge: face.badge, lines: face.lines, chosen: face.chosen);
+                final key = '${face.badge}|${face.lines.join('~')}|${face.chosen}|$brightness';
+                if (!_pinCache.containsKey(key)) {
+                    wanted[key] = (badge: face.badge, lines: face.lines, chosen: face.chosen);
                 }
             }
             await Future.wait([
@@ -607,7 +567,7 @@ class _StayMapState extends State<StayMap> {
                         .then((pin) => _pinCache[want.key] = pin),
             ]);
 
-            if (!mounted || _map != map) return;
+            if (!mounted) return;
 
             final options = <PointAnnotationOptions>[];
             // What was painted where, so that a press can be answered without asking the map
@@ -616,11 +576,13 @@ class _StayMapState extends State<StayMap> {
             final hit = <({_Marker marker, Size size})>[];
             for (final face in faces) {
                 final marker = face.marker;
-                final pin = _pinCache[face.key]!;
+                final key = '${face.badge}|${face.lines.join('~')}|${face.chosen}|$brightness';
+                final pin = _pinCache[key]!;
+                final drawn = pin.bytes;
                 hit.add((marker: marker, size: pin.size));
                 options.add(PointAnnotationOptions(
                     geometry: Point(coordinates: mb.Position(marker.longitude, marker.latitude)),
-                    image: _photoCache[face.photoKey] ?? pin.bytes,
+                    image: drawn,
                     // The pin stands on its coordinate rather than over it.
                     iconAnchor: IconAnchor.BOTTOM,
                     iconSize: iconSize,
@@ -629,62 +591,22 @@ class _StayMapState extends State<StayMap> {
                 ));
             }
 
-            final generation = ++_pinGeneration;
-            _pendingPhotos.clear();
+            if (!mounted) return;
             await pins.deleteAll();
-            if (!mounted || _map != map) return;
+            _byAnnotation.clear();
             final created = await pins.createMulti(options);
-            if (!mounted || _map != map) return;
-            for (var i = 0; i < created.length && i < faces.length; i++) {
+            for (var i = 0; i < created.length && i < markers.length; i++) {
                 final annotation = created[i];
-                final face = faces[i];
-                final cover = face.cover;
-                final key = face.photoKey;
-                if (annotation == null || cover == null || key == null || _photoCache.containsKey(key)) continue;
-                _pendingPhotos.add((marker: face.marker, size: hit[i].size, load: () async {
-                    final info = await loadHotelMapPhoto(cover, HotelImageSize.pin);
-                    if (info == null) return;
-                    try {
-                        if (generation != _pinGeneration) return;
-                        final pin = await painter.paint(
-                            badge: '', lines: face.lines, selected: face.chosen, photo: info.image,
-                        );
-                        if (generation != _pinGeneration) return;
-                        if (_photoCache.length >= 128) _photoCache.remove(_photoCache.keys.first);
-                        _photoCache[key] = pin.bytes;
-                        // A generated iconImage ID from Android overrides a supplied bitmap.
-                        annotation.iconImage = null;
-                        annotation.image = pin.bytes;
-                        await pins.update(annotation);
-                    } finally {
-                        info.dispose();
-                    }
-                }));
+                if (annotation != null) _byAnnotation[annotation.id] = markers[i];
             }
             _hit = hit;
             _drawn = signature;
-            _loadVisiblePhotos();
         } finally {
             _drawing = false;
             if (_again) {
                 _again = false;
                 unawaited(_redraw());
             }
-        }
-    }
-
-    void _loadVisiblePhotos() {
-        final view = Offset.zero & _size;
-        while (_photoWorkers < 3) {
-            final i = _pendingPhotos.indexWhere((job) =>
-                _pinRect(job.marker, job.size)?.overlaps(view) ?? false);
-            if (i < 0) return;
-            final job = _pendingPhotos.removeAt(i);
-            _photoWorkers++;
-            unawaited(job.load().whenComplete(() {
-                _photoWorkers--;
-                if (mounted) _loadVisiblePhotos();
-            }));
         }
     }
 
@@ -731,34 +653,84 @@ class _StayMapState extends State<StayMap> {
     /// photograph decoded, the gallery advanced. The card is one annotation standing on the
     /// stay's own coordinate with the picture lifted clear of the pin, so from here on the map
     /// moves it and nothing in Dart has an opinion about where it is.
-    void _repaintCard() {
+    Future<void> _repaintCard() async {
         final cards = _cards;
         if (cards == null || _headless) return;
 
         final model = widget.card;
         final hotel = model?.hotel;
-        if (model == null || hotel == null || hotel.latitude == null || hotel.longitude == null) {
-            cards.hide();
+        if (model == null || hotel == null || hotel.latitude == null) {
+            if (_card != null) {
+                await cards.deleteAll();
+                _card = null;
+            }
             return;
         }
 
-        final t = AppLocalizations.of(context)!;
-        final shown = exchangeRates.convertForDisplay(hotel.fromRate, hotel.currency, widget.currency);
-        cards.show(
-            point: Point(coordinates: mb.Position(hotel.longitude!, hotel.latitude!)),
-            text: (
+        // One paint at a time. A photograph decoding while the gallery advances would
+        // otherwise create two cards and delete neither.
+        if (_painting) {
+            _paintAgain = true;
+            return;
+        }
+        _painting = true;
+
+        try {
+            final t = AppLocalizations.of(context)!;
+            final ratio = MediaQuery.devicePixelRatioOf(context);
+            final shown = exchangeRates.convertForDisplay(
+                hotel.fromRate,
+                hotel.currency,
+                widget.currency,
+            );
+
+            final painted = await StayCardPainter(ratio: ratio).paint(
                 name: hotel.name,
                 address: (hotel.address?.isNotEmpty ?? false) ? hotel.address! : hotel.area,
                 price: '${formatMoney(shown.amount, shown.currency)}${t.hotels_perNight}',
                 rating: hotel.score > 0
                     ? '${hotel.score.toStringAsFixed(1)} ${t.hotels_description_rating}'
                     : null,
-            ),
-            ratio: MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0),
-            photos: model.photos,
-            shown: model.shown,
-        );
+                photo: model.photo,
+                photos: model.photos.length,
+                shown: model.shown,
+            );
+            if (!mounted) return;
+
+            // The card may have been closed while this was being painted.
+            //
+            // Painting takes a few milliseconds and the gallery repaints itself every 3.4
+            // seconds, so a press that lands in that window is answered — the stay is
+            // deselected and the annotation deleted — while this call is still holding the
+            // stay it started with. Without this check it then deletes nothing and creates
+            // that card again, leaving a card on the map with no stay selected behind it.
+            // Every later press on the map then reached a dismissal that had nothing to
+            // dismiss, and the card could not be closed by any means: not the map, not its
+            // own close button. It only ever happened to a card left open long enough for
+            // the gallery to turn, which is why it survived the first round of testing.
+            if (widget.card?.hotel?.id != hotel.id) return;
+
+            await cards.deleteAll();
+            _card = await cards.create(PointAnnotationOptions(
+                geometry: Point(coordinates: mb.Position(hotel.longitude!, hotel.latitude!)),
+                image: painted.bytes,
+                // Anchored at its foot on the stay's coordinate. The picture carries the pin's
+                // clearance as empty space below the card, so the card itself stands above the
+                // pin — see the painter, and why `iconOffset` is not used for this.
+                iconAnchor: IconAnchor.BOTTOM,
+                iconSize: 1.0,
+            ));
+        } finally {
+            _painting = false;
+            if (_paintAgain) {
+                _paintAgain = false;
+                unawaited(_repaintCard());
+            }
+        }
     }
+
+    bool _painting = false;
+    bool _paintAgain = false;
 
     /// Eases the camera until the whole card is in view.
     ///
@@ -767,6 +739,8 @@ class _StayMapState extends State<StayMap> {
     /// once, by exactly as much as it takes, and then holds still. Nothing happens when the
     /// card already fits, which is most presses.
     Future<void> _revealCard() async {
+        await _repaintCard();
+
         final map = _map;
         final camera = _camera;
         final hotel = widget.card?.hotel;
@@ -837,46 +811,23 @@ class _StayMapState extends State<StayMap> {
 
                 if (_headless) return _HeadlessMap(markers: _flat, size: _size, dark: dark, map: this);
 
-                return Stack(fit: StackFit.expand, children: [
-                    MapWidget(
-                        key: ValueKey('stay-map-${dark ? 'dark' : 'light'}'),
-                        styleUri: dark ? MapboxStyles.DARK : MapboxStyles.LIGHT,
-                        onMapCreated: _onMapCreated,
-                        onMapIdleListener: (_) => _redraw(),
-                        // The native renderer positions the card. This projection is for hit testing.
-                        onCameraChangeListener: (event) => _camera = event.cameraState,
-                    ),
-                    // Hit-test the arrows before the platform view. Both recognise taps
-                    // on release, so the first entrant wins. A translucent detector with
-                    // no child also lets the map enter the arena and take drags.
-                    RawGestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        excludeFromSemantics: true,
-                        gestures: {
-                            _GalleryTap: GestureRecognizerFactoryWithHandlers<_GalleryTap>(
-                                () => _GalleryTap(_galleryStep),
-                                (tap) => tap.onTapUp = (details) {
-                                    final step = _galleryStep(details.localPosition);
-                                    if (step != 0) widget.card?.page(step);
-                                },
-                            ),
-                        },
-                    ),
-                ]);
+                return MapWidget(
+                    key: ValueKey('stay-map-${dark ? 'dark' : 'light'}'),
+                    styleUri: dark ? MapboxStyles.DARK : MapboxStyles.LIGHT,
+                    onMapCreated: _onMapCreated,
+                    // Regrouping only when it stops. The pins and the card hold their place on
+                    // the map while it moves — they are all the map's own annotations now — so
+                    // the only thing a camera change alters is which stays are close enough to
+                    // be drawn as one.
+                    onMapIdleListener: (_) => _redraw(),
+                    // Nothing is drawn from this: it is kept only so that a press can be
+                    // answered. The card and the pins are already where they belong, and the
+                    // hit test needs the camera they were last drawn against.
+                    onCameraChangeListener: (event) => _camera = event.cameraState,
+                );
             },
         );
     }
-}
-
-/// Arrows answer on pointer-up without waiting for Mapbox to rule out a double tap.
-/// A drag rejects the recognizer, so the native map can still handle it.
-class _GalleryTap extends TapGestureRecognizer {
-    _GalleryTap(this.stepAt);
-    final int Function(Offset) stepAt;
-
-    @override
-    bool isPointerAllowed(PointerDownEvent event) =>
-        stepAt(event.localPosition) != 0 && super.isPointerAllowed(event);
 }
 
 /// The map's stand-in under `flutter test`: the same pins, laid out over a plain ground.
@@ -944,7 +895,7 @@ class _HeadlessPin extends StatelessWidget {
             onTap: () => map.widget.onSelect(marker.hotels.first),
             child: marker.hotels.length > 1
                 ? ClusterPin(count: marker.hotels.length, priceLabel: lines.last, active: active)
-                : HotelPin(name: marker.hotels.first.name, priceLabel: lines.first, photo: marker.cover, active: active),
+                : HotelPin(name: marker.hotels.first.name, priceLabel: lines.first, active: active),
         );
     }
 }
@@ -957,10 +908,6 @@ class _Marker {
 
     /// One stay, or several drawn as one. Cheapest first.
     final List<Hotel> hotels;
-
-    String? get cover => hotels.length == 1
-        ? hotels.first.images.where((url) => url.trim().isNotEmpty).firstOrNull
-        : null;
 }
 
 /// Stays grouped so that none is drawn on top of another, and every stay is in exactly one

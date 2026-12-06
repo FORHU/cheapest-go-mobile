@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart'
+    show ImageConfiguration, ImageStream, ImageStreamListener, NetworkImage;
 
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
 import 'package:cheapest_go_mobile/shared/stores/trip_search_store.dart';
@@ -71,7 +74,13 @@ class StayCardModel extends ChangeNotifier {
 
     Timer? _timer;
 
-    int _selection = 0;
+    /// The photograph now on the card, decoded and ready to paint. Null until the first one
+    /// arrives, which is what the stand-in ground is for.
+    ui.Image? _photo;
+    ui.Image? get photo => _photo;
+
+    ImageStream? _stream;
+    ImageStreamListener? _listener;
 
     /// Opens the card on [hotel], or closes it when given nothing.
     void show(Hotel? hotel) {
@@ -81,12 +90,13 @@ class StayCardModel extends ChangeNotifier {
         _index = 0;
         _userPaging = false;
         _gallery = const [];
-        _selection++;
+        _releasePhoto();
         _timer?.cancel();
 
         notifyListeners();
         if (hotel == null) return;
 
+        _loadPhoto();
         _arm();
         _loadGallery();
     }
@@ -96,13 +106,14 @@ class StayCardModel extends ChangeNotifier {
         _userPaging = true;
         _timer?.cancel();
         _index = shown + step;
+        _loadPhoto();
         notifyListeners();
     }
 
     @override
     void dispose() {
         _timer?.cancel();
-        _selection++;
+        _releasePhoto();
         super.dispose();
     }
 
@@ -113,9 +124,40 @@ class StayCardModel extends ChangeNotifier {
         if (photos.length < 2 || _userPaging) return;
         _timer = Timer(_autoplay, () {
             _index++;
+            _loadPhoto();
             notifyListeners();
             _arm();
         });
+    }
+
+    /// Decoded here rather than handed to a widget, because the card is a picture and a
+    /// picture needs the pixels, not an `Image`.
+    void _loadPhoto() {
+        final photos = this.photos;
+        if (photos.isEmpty) return;
+
+        final wanted = photos[shown];
+        final stream = NetworkImage(wanted).resolve(ImageConfiguration.empty);
+        final listener = ImageStreamListener(
+            (info, _) {
+                // The gallery may have moved on while this was in flight.
+                if (photos.isEmpty || wanted != this.photos[shown]) {
+                    info.image.dispose();
+                    return;
+                }
+                _photo?.dispose();
+                _photo = info.image;
+                notifyListeners();
+            },
+            // A card whose photograph will not load keeps its stand-in ground, which is what V2
+            // falls back to as well. Nothing here is worth surfacing.
+            onError: (_, _) {},
+        );
+
+        _releaseStream();
+        _stream = stream;
+        _listener = listener;
+        stream.addListener(listener);
     }
 
     /// Asked for with the dates that were searched, so the property call this warms is the one
@@ -126,16 +168,13 @@ class StayCardModel extends ChangeNotifier {
         if (catalog == null || hotel == null) return;
 
         final id = hotel.id;
-        final selection = _selection;
         final s = tripSearchStore;
         catalog.fetchHotel(id, checkIn: s.checkIn, checkOut: s.checkOut, adults: s.adults).then(
             (fetched) {
                 // The card may already have moved to another pin.
-                if (fetched == null || selection != _selection) return;
-                if (fetched.images.length > 1 && !listEquals(fetched.images, photos)) {
-                    final current = photos.isEmpty ? null : photos[shown];
+                if (fetched == null || _hotel?.id != id) return;
+                if (fetched.images.length > 1) {
                     _gallery = fetched.images;
-                    _index = current == null ? 0 : _gallery.indexOf(current).clamp(0, _gallery.length - 1);
                     _arm();
                     notifyListeners();
                 }
@@ -145,4 +184,17 @@ class StayCardModel extends ChangeNotifier {
         );
     }
 
+    void _releaseStream() {
+        final stream = _stream;
+        final listener = _listener;
+        if (stream != null && listener != null) stream.removeListener(listener);
+        _stream = null;
+        _listener = null;
+    }
+
+    void _releasePhoto() {
+        _releaseStream();
+        _photo?.dispose();
+        _photo = null;
+    }
 }
