@@ -44,6 +44,7 @@ void main() {
             const others = [
                 'https://images.tgx.example/hotel/123/room.jpg',
                 'https://cdn.example.com/t/1024x768/photo.jpg',
+                'https://cdn.example.com/t/1024x768/photo.jpg?via=cdn.worldota.net',
                 'https://cheapestgo.com/api/v2/photos/poi?name=Cafe',
                 '',
             ];

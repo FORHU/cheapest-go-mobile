@@ -33,12 +33,12 @@ class StayPinPainter {
     static const _padRight = 14.0;
     static const _gap = 8.0;
 
-    /// [badge] goes in the disc — a count, or nothing for a single stay. [lines] are drawn
-    /// beside it: the muted line first, then the price.
+    /// A group shows its count. A single stay shows its cover, or a building while it loads.
     Future<({Uint8List bytes, Size size})> paint({
         required String badge,
         required List<String> lines,
         required bool selected,
+        ui.Image? photo,
     }) async {
         final scale = ratio * (selected ? 1.15 : 1.0);
         final texts = [
@@ -79,12 +79,19 @@ class StayPinPainter {
             Paint()..shader = const LinearGradient(colors: _gradient).createShader(discRect),
         );
 
-        if (badge.isNotEmpty) {
+        if (badge.isEmpty && photo != null) {
+            canvas.save();
+            canvas.clipPath(Path()..addOval(discRect));
+            paintImage(canvas: canvas, rect: discRect, image: photo, fit: BoxFit.cover);
+            canvas.restore();
+        } else {
             // Three digits fit by shrinking the type rather than by growing the pin, which
             // would shift every marker beside it.
+            const building = Icons.apartment_rounded;
             final painted = _layout(
-                badge,
-                size: badge.length > 3 ? 11 : badge.length > 2 ? 13 : 15,
+                badge.isEmpty ? String.fromCharCode(building.codePoint) : badge,
+                family: badge.isEmpty ? building.fontFamily : null,
+                size: badge.isEmpty ? 16 : badge.length > 3 ? 11 : badge.length > 2 ? 13 : 15,
                 weight: FontWeight.w700,
                 color: Colors.white,
             );
@@ -95,32 +102,36 @@ class StayPinPainter {
                     discRect.center.dy - painted.height / 2,
                 ),
             );
+            painted.dispose();
         }
 
         var y = (height - textH) / 2;
         for (final text in texts) {
             text.paint(canvas, Offset(_padLeft + _disc + _gap, y));
             y += text.height;
+            text.dispose();
         }
 
-        final image = await recorder.endRecording().toImage(
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(
             (width * scale).ceil(),
             (height * scale).ceil(),
         );
+        picture.dispose();
         final data = await image.toByteData(format: ui.ImageByteFormat.png);
         image.dispose();
 
         return (bytes: data!.buffer.asUint8List(), size: Size(width, height));
     }
 
-    TextPainter _layout(String text, {required double size, required FontWeight weight, required Color color}) {
+    TextPainter _layout(String text, {String? family, required double size, required FontWeight weight, required Color color}) {
         final painter = TextPainter(
             text: TextSpan(
                 text: text,
                 style: TextStyle(
                     // The app's own face, so a pin reads as part of the product rather than as
                     // the platform's default.
-                    fontFamily: 'Plus Jakarta Sans',
+                    fontFamily: family ?? 'Plus Jakarta Sans',
                     fontSize: size,
                     height: 1.15,
                     fontWeight: weight,
