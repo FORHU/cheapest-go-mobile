@@ -6,6 +6,7 @@ import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
 import 'package:cheapest_go_mobile/shared/components/gallery_controls.dart';
+import 'package:cheapest_go_mobile/shared/lib/hotel_image.dart';
 import 'package:cheapest_go_mobile/shared/utils/currency.dart';
 import 'package:cheapest_go_mobile/shared/utils/money.dart';
 
@@ -319,7 +320,14 @@ class _RoomPhotosState extends State<_RoomPhotos> {
                         itemBuilder: (context, i) => GestureDetector(
                             onTap: () => _openGallery(context, i),
                             child: Image(
-                                image: CachedNetworkImageProvider(widget.photos[i]),
+                                // At the strip's size, not the supplier's default. The
+                                // property endpoint stores every address as `1024x768` —
+                                // 150KB measured — and this is a 160pt band on a card, where
+                                // `card` is the same photograph at 69KB. Half the bytes is
+                                // half the wait on the swipe that asks for it.
+                                image: CachedNetworkImageProvider(
+                                    hotelImage(widget.photos[i], HotelImageSize.card),
+                                ),
                                 fit: BoxFit.cover,
                                 // The same glyph as the error state, so a photograph on its way
                                 // and one that will never come look alike rather than the first

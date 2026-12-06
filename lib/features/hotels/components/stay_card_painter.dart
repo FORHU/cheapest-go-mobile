@@ -47,6 +47,7 @@ class StayCardPainter {
         required ui.Image? photo,
         required int photos,
         required int shown,
+        bool loading = false,
     }) async {
         const width = stayMapCardWidth;
         const height = stayMapCardHeight;
@@ -78,7 +79,8 @@ class StayCardPainter {
             _drawCover(canvas, photo, const Rect.fromLTWH(0, 0, width, height));
         } else {
             // The stand-in, while the photograph is still being fetched.
-            _glyph(canvas, Icons.apartment_rounded, 24, const Color(0x4DFFFFFF),
+            _glyph(canvas, loading ? Icons.hourglass_top_rounded : Icons.apartment_rounded,
+                24, const Color(0xB8FFFFFF),
                 const Offset(width / 2, height / 2));
         }
 
@@ -159,10 +161,12 @@ class StayCardPainter {
         // to do this and did nothing measurable — the card sat with its feet on the
         // coordinate, over the pin, with its head behind the search bar. Space painted into
         // the picture cannot be ignored.
-        final image = await recorder.endRecording().toImage(
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(
             (width * ratio).ceil(),
             ((height + stayMapCardPinClearance) * ratio).ceil(),
         );
+        picture.dispose();
         final data = await image.toByteData(format: ui.ImageByteFormat.png);
         image.dispose();
 
@@ -200,7 +204,9 @@ class StayCardPainter {
             ellipsis: '…',
         )..layout(maxWidth: stayMapCardWidth - _padX * 2);
         painter.paint(canvas, Offset(_padX, bottom - painter.height));
-        return painter.height;
+        final height = painter.height;
+        painter.dispose();
+        return height;
     }
 
     /// The photograph, covering [into] and cropped to it rather than squashed.
@@ -237,6 +243,7 @@ class StayCardPainter {
             textDirection: TextDirection.ltr,
         )..layout();
         painter.paint(canvas, centre - Offset(painter.width / 2, painter.height / 2));
+        painter.dispose();
     }
 }
 
