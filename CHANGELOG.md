@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.9.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.8.1...cheapest_go_mobile-v1.9.0) (2026-12-06)
+
+
+### Features
+
+* implement map stay card layer, painter, and associated components ([4043518](https://github.com/FORHU/cheapest-go-mobile/commit/404351832eb89f3d828874293009d40044ec7739))
+
+
+### Bug Fixes
+
+* **stays:** distinguish a failed hotel search from an empty result ([691b2b7](https://github.com/FORHU/cheapest-go-mobile/commit/691b2b750cf820cc7fd3a710d4c74ff7988e6998))
+
 ## [1.8.1](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.8.0...cheapest_go_mobile-v1.8.1) (2026-12-04)
 
 
