@@ -171,11 +171,34 @@ class _StayMapState extends State<StayMap> {
     final _pendingPhotos = <({_Marker marker, Size size, Future<void> Function() load})>[];
     final _photoCache = <String, Uint8List>{};
     int _photoWorkers = 0;
+
+    /// How many pin photographs are fetched at once.
+    ///
+    /// A pin's picture is 120x120 and about 6KB, so this is a queue waiting on round trips
+    /// rather than on bandwidth. Measured on a Note 10+ against Manila: each photograph took
+    /// 70ms warm — 30-58ms of it the fetch — and at three at a time a screen of twelve pins
+    /// took four waves to fill, which is the delay as the pictures appear one group after
+    /// another. Eight costs no more data and spends the waiting in parallel.
+    ///
+    /// Not unbounded: each one ends in a decode and a repaint, and every pin on a city map
+    /// starting at once would compete with the frame being drawn.
+    static const _photoWorkerLimit = 8;
     int _pinGeneration = 0;
 
     /// The markers as last drawn, with where each one was painted, so a press can be answered
     /// without asking the map anything.
     List<({_Marker marker, Size size})> _hit = const [];
+
+    /// The annotations currently on the map, keyed by what each one *is*: its coordinate and
+    /// its picture.
+    ///
+    /// A redraw used to clear the map and send every pin again. Measured on a Note 10+ against
+    /// Manila: 80 pins cost 355ms in `createMulti` and 895KB over the platform channel — and it
+    /// cost that even on a redraw where 79 of the 80 were identical to the ones already there,
+    /// because nothing compared them. Deleting is nearly free (1-6ms); sending the bitmaps is
+    /// the whole of it. So a pin whose key is unchanged is now left alone, and only the
+    /// difference is sent.
+    Map<String, PointAnnotation> _live = {};
 
     /// The camera as the map last reported it. Every press is answered against this: the card
     /// and the pins are projected from it, which is the same arithmetic that put them there.
@@ -264,6 +287,7 @@ class _StayMapState extends State<StayMap> {
         widget.card?.removeListener(_repaintCard);
         _pendingPhotos.clear();
         _pinGeneration++;
+        _live = {};
         _pins?.deleteAll();
         _cards?.dispose();
         super.dispose();
@@ -276,6 +300,7 @@ class _StayMapState extends State<StayMap> {
         _pins = null;
         _drawn = null;
         _pinGeneration++;
+        _live = {};
         _pendingPhotos.clear();
         await map.scaleBar.updateSettings(ScaleBarSettings(enabled: false));
         await map.compass.updateSettings(CompassSettings(enabled: false));
@@ -454,7 +479,7 @@ class _StayMapState extends State<StayMap> {
         // would draw the pins that are being flown away from. Annotations are anchored to
         // coordinates, so creating them in the air puts them in the right place, and a press
         // is tested against the live camera rather than against wherever they were drawn.
-        final painting = _redraw(atZoom: zoom, atLatitude: centre.latitude);
+        final painting = _redraw(atZoom: zoom, atLatitude: centre.latitude, atLongitude: centre.longitude);
 
         await map.flyTo(
             CameraOptions(
@@ -494,7 +519,7 @@ class _StayMapState extends State<StayMap> {
     /// [atZoom] and [atLatitude] say which camera to cluster for, when the real one is not
     /// there yet — an expanding cluster is painted for the zoom it is flying to. Omitted,
     /// the map's own camera answers, which is every other caller.
-    Future<void> _redraw({double? atZoom, double? atLatitude}) async {
+    Future<void> _redraw({double? atZoom, double? atLatitude, double? atLongitude}) async {
         final map = _map;
         final pins = _pins;
         final placed = _placed;
@@ -535,12 +560,14 @@ class _StayMapState extends State<StayMap> {
             // Kept for the hit test, which has nothing else to go on until the camera first
             // moves — and a press that lands before any pan still has to find its pin.
             _camera = camera;
-            final markers = _cluster(
-                placed,
-                radiusMetres: clusterRadiusMetres(
-                    zoom: atZoom ?? camera.zoom.toDouble(),
-                    latitude: atLatitude ?? camera.center.coordinates.lat.toDouble(),
-                ),
+            final zoomNow = atZoom ?? camera.zoom.toDouble();
+            final latNow = atLatitude ?? camera.center.coordinates.lat.toDouble();
+            final lngNow = atLongitude ?? camera.center.coordinates.lng.toDouble();
+            final markers = _onScreen(
+                _cluster(placed, radiusMetres: clusterRadiusMetres(zoom: zoomNow, latitude: latNow)),
+                zoom: zoomNow,
+                centreLatitude: latNow,
+                centreLongitude: lngNow,
             );
 
             // Nothing to do if the map is already showing exactly this. Without the check, a
@@ -609,38 +636,71 @@ class _StayMapState extends State<StayMap> {
 
             if (!mounted || _map != map) return;
 
-            final options = <PointAnnotationOptions>[];
-            // What was painted where, so that a press can be answered without asking the map
-            // which annotation it landed on. The sizes are the painter's own, in logical
-            // pixels, and they are what the press is tested against.
+            // Each pin keyed by what it is: where it stands and which picture it carries. Two
+            // redraws that would draw the same pin in the same place produce the same key, and
+            // that pin is then never touched again.
+            final wantOptions = <String, PointAnnotationOptions>{};
+            final wantFace = <String, int>{};
             final hit = <({_Marker marker, Size size})>[];
-            for (final face in faces) {
+            for (var i = 0; i < faces.length; i++) {
+                final face = faces[i];
                 final marker = face.marker;
                 final pin = _pinCache[face.key]!;
                 hit.add((marker: marker, size: pin.size));
-                options.add(PointAnnotationOptions(
+                final photo = face.photoKey == null ? null : _photoCache[face.photoKey];
+                final drawKey = '${marker.latitude},${marker.longitude}|${face.key}|${photo == null ? '' : face.photoKey}';
+                if (wantOptions.containsKey(drawKey)) continue;
+                wantFace[drawKey] = i;
+                wantOptions[drawKey] = PointAnnotationOptions(
                     geometry: Point(coordinates: mb.Position(marker.longitude, marker.latitude)),
-                    image: _photoCache[face.photoKey] ?? pin.bytes,
+                    image: photo ?? pin.bytes,
                     // The pin stands on its coordinate rather than over it.
                     iconAnchor: IconAnchor.BOTTOM,
                     iconSize: iconSize,
                     // The chosen pin draws over its neighbours.
                     symbolSortKey: marker.hotels.any((h) => h.id == widget.selectedId) ? 2 : 1,
-                ));
+                );
             }
 
             final generation = ++_pinGeneration;
             _pendingPhotos.clear();
-            await pins.deleteAll();
+
+            // What is already right stays. Only the rest is sent.
+            final keep = <String, PointAnnotation>{};
+            final stale = <PointAnnotation>[];
+            _live.forEach((key, annotation) {
+                if (wantOptions.containsKey(key)) {
+                    keep[key] = annotation;
+                } else {
+                    stale.add(annotation);
+                }
+            });
+            final addKeys = [for (final key in wantOptions.keys) if (!keep.containsKey(key)) key];
+
+            if (stale.isNotEmpty) await pins.deleteMulti(stale);
             if (!mounted || _map != map) return;
-            final created = await pins.createMulti(options);
+            final created = addKeys.isEmpty
+                ? const <PointAnnotation?>[]
+                : await pins.createMulti([for (final key in addKeys) wantOptions[key]!]);
             if (!mounted || _map != map) return;
-            for (var i = 0; i < created.length && i < faces.length; i++) {
+
+            final live = <String, PointAnnotation>{...keep};
+            for (var i = 0; i < created.length && i < addKeys.length; i++) {
                 final annotation = created[i];
+                if (annotation != null) live[addKeys[i]] = annotation;
+            }
+            _live = live;
+
+            // Queued over every pin that still wants a photograph, not only the ones just
+            // created: a pin that was kept because its pill is unchanged may never have been
+            // given its picture, and clearing the queue above would otherwise strand it.
+            live.forEach((key, annotation) {
+                final i = wantFace[key];
+                if (i == null) return;
                 final face = faces[i];
                 final cover = face.cover;
-                final key = face.photoKey;
-                if (annotation == null || cover == null || key == null || _photoCache.containsKey(key)) continue;
+                final photoKey = face.photoKey;
+                if (cover == null || photoKey == null || _photoCache.containsKey(photoKey)) return;
                 _pendingPhotos.add((marker: face.marker, size: hit[i].size, load: () async {
                     final info = await loadHotelMapPhoto(cover, HotelImageSize.pin);
                     if (info == null) return;
@@ -651,7 +711,7 @@ class _StayMapState extends State<StayMap> {
                         );
                         if (generation != _pinGeneration) return;
                         if (_photoCache.length >= 128) _photoCache.remove(_photoCache.keys.first);
-                        _photoCache[key] = pin.bytes;
+                        _photoCache[photoKey] = pin.bytes;
                         // A generated iconImage ID from Android overrides a supplied bitmap.
                         annotation.iconImage = null;
                         annotation.image = pin.bytes;
@@ -660,7 +720,7 @@ class _StayMapState extends State<StayMap> {
                         info.dispose();
                     }
                 }));
-            }
+            });
             _hit = hit;
             _drawn = signature;
             _loadVisiblePhotos();
@@ -675,7 +735,7 @@ class _StayMapState extends State<StayMap> {
 
     void _loadVisiblePhotos() {
         final view = Offset.zero & _size;
-        while (_photoWorkers < 3) {
+        while (_photoWorkers < _photoWorkerLimit) {
             final i = _pendingPhotos.indexWhere((job) =>
                 _pinRect(job.marker, job.size)?.overlaps(view) ?? false);
             if (i < 0) return;
@@ -702,6 +762,42 @@ class _StayMapState extends State<StayMap> {
 
         if (marker.hotels.length == 1) return [price];
         return [t.search_v2_clusterHotels(marker.hotels.length), t.search_v2_clusterFrom(price)];
+    }
+
+    /// The markers near enough to the camera to be worth drawing.
+    ///
+    /// A city search holds every stay in it, and expanding a cluster used to paint and send
+    /// all of them — 41 pins and 434KB for a tap that changed what a dozen of them showed.
+    /// A pin off the edge of the screen costs exactly as much to encode and marshal as one in
+    /// the middle of it and is worth nothing until the map is panned, at which point the idle
+    /// redraw draws it.
+    ///
+    /// The margin is generous on purpose: a pin is anchored at its foot and can be wide, and a
+    /// short pan should reveal stays that are already there rather than a blank edge waiting
+    /// for a redraw. Projected against the camera being flown *to*, not the one being flown
+    /// from, for the same reason the clustering is.
+    List<_Marker> _onScreen(
+        List<_Marker> markers, {
+        required double zoom,
+        required double centreLatitude,
+        required double centreLongitude,
+    }) {
+        if (_size == Size.zero) return markers;
+        const margin = 320.0;
+        final bounds = Rect.fromLTWH(
+            -margin, -margin, _size.width + margin * 2, _size.height + margin * 2);
+        return [
+            for (final marker in markers)
+                if (bounds.contains(offsetOnMap(
+                    longitude: marker.longitude,
+                    latitude: marker.latitude,
+                    centreLongitude: centreLongitude,
+                    centreLatitude: centreLatitude,
+                    zoom: zoom,
+                    view: _size,
+                )))
+                    marker,
+        ];
     }
 
     /// Stays within [radiusMetres] of one another become one marker, cheapest first.

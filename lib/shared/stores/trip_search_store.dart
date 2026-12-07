@@ -30,6 +30,7 @@ class TripSearchStore extends ChangeNotifier {
   late DateTime _checkIn;
   late DateTime _checkOut;
   int _adults = 2;
+  int _children = 0;
   SearchMode _mode = SearchMode.stays;
   final List<String> _recentAirports = [];
 
@@ -40,6 +41,7 @@ class TripSearchStore extends ChangeNotifier {
   DateTime get checkIn => _checkIn;
   DateTime get checkOut => _checkOut;
   int get adults => _adults;
+  int get children => _children;
   SearchMode get mode => _mode;
   int get nights => _checkOut.difference(_checkIn).inDays;
   List<String> get recentAirports => List.unmodifiable(_recentAirports);
@@ -92,6 +94,13 @@ class TripSearchStore extends ChangeNotifier {
     final next = adults.clamp(1, 8);
     if (_adults == next) return;
     _adults = next;
+    notifyListeners();
+  }
+
+  void setChildren(int children) {
+    final next = children.clamp(0, 9);
+    if (_children == next) return;
+    _children = next;
     notifyListeners();
   }
 

@@ -207,13 +207,15 @@ class Hotel {
     required this.reviews,
     required this.tags,
     required this.rooms,
+    this.ratesFailed = false,
+    this.maintenance = false,
     this.currency = catalogCurrency,
     this.anchorDistanceKm,
     this.amenities = const [],
     this.checkInTime,
     this.checkOutTime,
     this.badge,
-    this.images = const [],
+    this._images,
     this.latitude,
     this.longitude,
     this.address,
@@ -232,6 +234,8 @@ class Hotel {
   final int reviews;
   final List<String> tags;
   final List<Room> rooms;
+  final bool ratesFailed;
+  final bool maintenance;
 
   /// What this stay's rates are quoted in.
   ///
@@ -256,7 +260,11 @@ class Hotel {
   final String? checkInTime;
   final String? checkOutTime;
   final String? badge;
-  final List<String> images;
+  final List<String>? _images;
+  List<String> get images => _images ?? const [];
+
+  /// Only bundled examples omit the gallery. A supplier can explicitly return an empty one.
+  List<String> get propertyPhotos => _images ?? photos;
   final double? latitude;
   final double? longitude;
   final String? address;
@@ -544,6 +552,7 @@ abstract class TravelCatalog {
     DateTime? checkIn,
     DateTime? checkOut,
     int? adults,
+    int children = 0,
     DestinationSuggestion? at,
     /// Called each time more of the answer arrives, after the future has already resolved.
     ///
@@ -560,6 +569,7 @@ abstract class TravelCatalog {
     DateTime? checkIn,
     DateTime? checkOut,
     int? adults,
+    int children = 0,
   });
 
   /// Asynchronously fetches flight offers from [from] to [to].
@@ -595,6 +605,7 @@ class MockTravelCatalog implements TravelCatalog {
     DateTime? checkIn,
     DateTime? checkOut,
     int? adults,
+    int children = 0,
     DestinationSuggestion? at,
     /// Called each time more of the answer arrives, after the future has already resolved.
     ///
@@ -614,6 +625,7 @@ class MockTravelCatalog implements TravelCatalog {
     DateTime? checkIn,
     DateTime? checkOut,
     int? adults,
+    int children = 0,
   }) async =>
       hotel(id);
 
@@ -779,6 +791,7 @@ class DefaultTravelCatalog implements TravelCatalog {
     DateTime? checkIn,
     DateTime? checkOut,
     int? adults,
+    int children = 0,
     DestinationSuggestion? at,
     /// Called each time more of the answer arrives, after the future has already resolved.
     ///
@@ -793,6 +806,7 @@ class DefaultTravelCatalog implements TravelCatalog {
         checkIn: checkIn,
         checkOut: checkOut,
         adults: adults,
+        children: children,
         at: at,
         onUpdate: onUpdate,
       );
@@ -803,8 +817,9 @@ class DefaultTravelCatalog implements TravelCatalog {
     DateTime? checkIn,
     DateTime? checkOut,
     int? adults,
+    int children = 0,
   }) =>
-      delegate.fetchHotel(id, checkIn: checkIn, checkOut: checkOut, adults: adults);
+      delegate.fetchHotel(id, checkIn: checkIn, checkOut: checkOut, adults: adults, children: children);
 
   @override
   Future<List<FlightOffer>> fetchFlights(

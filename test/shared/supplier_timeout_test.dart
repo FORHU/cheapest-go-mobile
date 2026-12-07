@@ -21,7 +21,7 @@ class _Recorder extends HttpClientAdapter {
   @override
   Future<dynamic> get(String url, {HttpRequestOptions options = const HttpRequestOptions()}) async {
     waits[url.split('?').first] = options.timeout;
-    return <String, dynamic>{};
+    return <String, dynamic>{'content': {'name': 'Hotel'}, 'rooms': []};
   }
 
   /// The stay search is a stream now, not a POST — it reads `/hotels/search/stream` so the

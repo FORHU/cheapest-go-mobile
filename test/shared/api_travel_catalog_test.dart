@@ -240,9 +240,13 @@ void main() {
     });
 
     test('fetchHotel property details enriches hotel with description and rooms', () async {
+      var soldOut = false;
       final mockHttp = HttpClientAdapter(
         client: streamingSearch((request) async {
           if (request.url.path.contains('/api/v2/hotels/property/h-live-01')) {
+            expect(request.url.queryParameters, {
+              'checkIn': '2027-01-12', 'checkOut': '2027-01-15', 'adults': '2', 'children': '1',
+            });
             final responseBody = {
               'content': {
                 'name': 'Grand Hyatt Manila Luxury Suite',
@@ -253,7 +257,8 @@ void main() {
                 'reviews': 400,
                 'images': ['https://images.cheapestgo.com/suite.jpg'],
               },
-              'rooms': [
+              'reviews': {'rating': '9.25', 'reviews_count': 409},
+              'rooms': soldOut ? [] : [
                 {
                   'offerId': 'room-suite-01',
                   'roomName': 'Presidential Suite',
@@ -273,13 +278,22 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final catalog = ApiTravelCatalog(client: mockHttp, prefs: prefs);
 
-      final detailed = await catalog.fetchHotel('h-live-01');
+      Future<Hotel?> fetchStay() => catalog.fetchHotel('h-live-01',
+          checkIn: DateTime(2027, 1, 12), checkOut: DateTime(2027, 1, 15), adults: 2, children: 1);
+      final detailed = await fetchStay();
       expect(detailed, isNotNull);
       expect(detailed!.name, 'Grand Hyatt Manila Luxury Suite');
       expect(detailed.address, '8th Avenue corner 35th Street');
+      expect(detailed.score, 9.25);
+      expect(detailed.reviews, 409);
       expect(detailed.description, 'A luxury stay in the heart of BGC.');
       expect(detailed.rooms.first.name, 'Presidential Suite');
       expect(detailed.fromRate, 16000);
+      soldOut = true;
+      final refreshed = await fetchStay();
+      expect(refreshed!.rooms, isEmpty);
+      expect(refreshed.ratesFailed, isFalse);
+      expect(refreshed.priceKnown, isFalse);
     });
 
     test('fetchFlights parses API flight search offers and caches them', () async {

@@ -2045,6 +2045,7 @@
   "property_rooms_pageOf": "{current}/{total}ページ",
   "property_rooms_perNight": "/泊",
   "property_rooms_rateOptions": "{count}つの料金オプション",
+  "property_rooms_ratesFailed": "空室状況を確認できませんでした。",
   "property_rooms_reserve": "予約",
   "property_rooms_room": "客室",
   "property_rooms_roomOnly": "素泊まり",
