@@ -2045,6 +2045,7 @@
   "property_rooms_pageOf": "第{current}/{total}页",
   "property_rooms_perNight": "/晚",
   "property_rooms_rateOptions": "{count}种房价选项",
+  "property_rooms_ratesFailed": "暂时无法查询客房供应情况。",
   "property_rooms_reserve": "预订",
   "property_rooms_room": "房型",
   "property_rooms_roomOnly": "仅住宿",

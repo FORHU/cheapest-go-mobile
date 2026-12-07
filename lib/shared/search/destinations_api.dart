@@ -9,9 +9,8 @@ import 'package:cheapest_go_mobile/shared/lib/http.dart';
 /// airport index. See `destinations.api.ts` in the web repo, and ADR-0017 there.
 /// What a suggestion points at.
 ///
-/// `hotel` is a named property rather than a place, and it is not searched for — it is opened.
-/// app-v2 has routed one straight to its property page since before the endpoint ever returned
-/// one; this is the same answer on mobile.
+/// A hotel carries the catalogue ID for the property page. The guest's dates and party are
+/// collected before requesting rooms for that ID.
 enum DestinationKind { city, country, airport, hotel }
 
 class DestinationSuggestion {
@@ -181,7 +180,7 @@ class DestinationsApi {
     /// Philippines" tell a person which of the three Manilas they mean. Reading `name` and
     /// `city` instead, as this did, left every suggestion labelled with its Mapbox id.
     DestinationSuggestion? _destination(Map<String, dynamic> r) {
-        final id = (r['id'] ?? r['code'] ?? r['title'])?.toString();
+        final id = (r['type'] == 'hotel' ? r['id'] : r['id'] ?? r['code'] ?? r['title'])?.toString();
         final name = (r['title'] ?? r['name'])?.toString();
         if (id == null || id.isEmpty || name == null || name.isEmpty) return null;
         return DestinationSuggestion(

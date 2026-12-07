@@ -3414,6 +3414,7 @@
   "property_rooms_pageOf": "Page {current} of {total}",
   "property_rooms_perNight": "/night",
   "property_rooms_rateOptions": "{count} rate options",
+  "property_rooms_ratesFailed": "Room availability could not be checked.",
   "property_rooms_reserve": "Reserve",
   "property_rooms_room": "Room",
   "property_rooms_roomOnly": "Room only",

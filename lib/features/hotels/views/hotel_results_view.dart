@@ -53,6 +53,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
     DateTime? _lastCheckIn;
     DateTime? _lastCheckOut;
     int? _lastAdults;
+    int? _lastChildren;
 
     @override
     void initState() {
@@ -75,13 +76,14 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             _lastLoadedCode == _searchKey &&
             _lastCheckIn == s.checkIn &&
             _lastCheckOut == s.checkOut &&
-            _lastAdults == s.adults) {
+            _lastAdults == s.adults && _lastChildren == s.children) {
             return;
         }
         _lastLoadedCode = _searchKey;
         _lastCheckIn = s.checkIn;
         _lastCheckOut = s.checkOut;
         _lastAdults = s.adults;
+        _lastChildren = s.children;
 
         if (widget.catalog.hotelsNear(_searchKey).isEmpty && mounted) {
             setState(() {
@@ -95,6 +97,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 checkIn: s.checkIn,
                 checkOut: s.checkOut,
                 adults: s.adults,
+                children: s.children,
                 at: s.destination,
                 // The answer arrives in phases and this is every phase after the first. The
                 // list itself lives in the catalogue, which `_all` reads straight through to,
@@ -142,7 +145,8 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             s.airportCode,
             checkIn:  s.checkIn,
             checkOut: s.checkOut,
-            adults:   s.adults,
+            adults: s.adults,
+            children: s.children,
             at:       s.destination,
         ).catchError((_) => <Hotel>[]);
         if (!mounted) return;

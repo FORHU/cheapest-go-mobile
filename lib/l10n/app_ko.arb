@@ -2045,6 +2045,7 @@
   "property_rooms_pageOf": "{current}/{total} 페이지",
   "property_rooms_perNight": "/박",
   "property_rooms_rateOptions": "{count}가지 요금 옵션",
+  "property_rooms_ratesFailed": "객실 예약 가능 여부를 확인할 수 없습니다.",
   "property_rooms_reserve": "예약",
   "property_rooms_room": "객실",
   "property_rooms_roomOnly": "객실만",

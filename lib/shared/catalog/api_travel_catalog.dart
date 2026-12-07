@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
@@ -159,6 +160,7 @@ class ApiTravelCatalog implements TravelCatalog {
     DateTime? checkIn,
     DateTime? checkOut,
     int? adults,
+    int children = 0,
     DestinationSuggestion? at,
     void Function()? onUpdate,
   }) async {
@@ -192,7 +194,7 @@ class ApiTravelCatalog implements TravelCatalog {
       'checkIn': _formatDate(inDate),
       'checkOut': _formatDate(outDate),
       'adults': adults ?? 2,
-      'children': 0,
+      'children': children,
       'rooms': 1,
       'lat': ?lat,
       'lng': ?lng,
@@ -472,6 +474,7 @@ class ApiTravelCatalog implements TravelCatalog {
     DateTime? checkIn,
     DateTime? checkOut,
     int? adults,
+    int children = 0,
   }) async {
     final now = DateTime.now();
     final inDate = checkIn ?? now.add(const Duration(days: 14));
@@ -479,13 +482,14 @@ class ApiTravelCatalog implements TravelCatalog {
 
     try {
       final res = await _client.get(
-        '/api/v2/hotels/property/$id?checkIn=${_formatDate(inDate)}&checkOut=${_formatDate(outDate)}&adults=${adults ?? 2}',
+        '/api/v2/hotels/property/${Uri.encodeComponent(id)}?checkIn=${_formatDate(inDate)}&checkOut=${_formatDate(outDate)}&adults=${adults ?? 2}&children=$children',
         options: _supplierTimeout,
       );
 
       if (res is Map<String, dynamic>) {
         final content = res['content'] as Map<String, dynamic>?;
         final rawRooms = res['rooms'] as List?;
+        final reviews = res['reviews'] as Map<String, dynamic>?;
         // What the search already told us about this stay, to fill fields the property call
         // leaves out. Only what a supplier actually returned — never the demo catalogue (#73).
         final existing = _hotelById[id];
@@ -525,9 +529,6 @@ class ApiTravelCatalog implements TravelCatalog {
               }
             }
           }
-          if (rooms.isEmpty && existing != null) {
-            rooms.addAll(existing.rooms);
-          }
 
           final updated = Hotel(
             id: id,
@@ -536,14 +537,13 @@ class ApiTravelCatalog implements TravelCatalog {
             area: content['city']?.toString() ?? existing?.area ?? 'City',
             distanceKm: existing?.distanceKm ?? 3.0,
             distanceFrom: existing?.distanceFrom ?? 'Terminal',
-            score: (content['rating'] as num?)?.toDouble() ??
-                (content['reviewRating'] as num?)?.toDouble() ??
-                existing?.score ??
-                8.5,
-            reviews: (content['reviews'] as num?)?.toInt() ??
+            score: double.tryParse((reviews?['rating'] ?? content['review_rating'] ??
+                content['rating'] ?? content['reviewRating'])?.toString() ?? '') ?? existing?.score ?? 0,
+            reviews: (reviews?['reviews_count'] as num?)?.toInt() ??
+                (content['reviews'] as num?)?.toInt() ??
                 (content['reviewCount'] as num?)?.toInt() ??
                 existing?.reviews ??
-                100,
+                0,
             tags: existing?.tags ?? const [],
             // `/hotels/property/:id` states no currency at the top level — it is on the offers,
             // which is why the room rows were right while the header was not. Rebuilding the
@@ -555,16 +555,9 @@ class ApiTravelCatalog implements TravelCatalog {
                     .firstOrNull ??
                 existing?.currency ??
                 catalogCurrency,
-            rooms: rooms.isNotEmpty
-                ? rooms
-                : [
-                    Room(
-                      id: '${id}_default',
-                      name: 'Standard Room',
-                      meta: 'Room only',
-                      nightlyRate: 5000,
-                    ),
-                  ],
+            rooms: rooms,
+            ratesFailed: res['ratesFailed'] == true,
+            maintenance: res['maintenance'] == true,
             badge: existing?.badge,
             images: images,
             latitude: _coordinates(content['lat'], content['lng']).$1 ?? existing?.latitude,
@@ -572,8 +565,8 @@ class ApiTravelCatalog implements TravelCatalog {
             amenities: (content['amenities'] as List?)?.map((e) => e.toString()).toList() ??
                 existing?.amenities ??
                 const [],
-            checkInTime: content['checkInTime']?.toString() ?? existing?.checkInTime,
-            checkOutTime: content['checkOutTime']?.toString() ?? existing?.checkOutTime,
+            checkInTime: (content['check_in_time'] ?? content['checkInTime'])?.toString() ?? existing?.checkInTime,
+            checkOutTime: (content['check_out_time'] ?? content['checkOutTime'])?.toString() ?? existing?.checkOutTime,
             address: content['address']?.toString() ?? existing?.address,
             description: content['description']?.toString() ?? existing?.description,
           );
@@ -589,11 +582,11 @@ class ApiTravelCatalog implements TravelCatalog {
           return updated;
         }
       }
-    } catch (_) {}
-
-    // The property call failed. What the search returned for this stay is the most that can
-    // honestly be shown; a demo property under a real hotel's id is not a fallback (#73).
-    return _hotelById[id];
+    } on ApiError catch (error) {
+      if (error.status == 404) return null;
+      rethrow;
+    }
+    throw const FormatException('Invalid property response');
   }
 
   @override

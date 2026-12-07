@@ -42,20 +42,43 @@ class _HotelDetailViewState extends State<HotelDetailView> {
     /// is what the card headlines, so the bar and the card agree from the first frame.
     String? _offerId;
     bool _loading = true;
+    bool _failed = false;
+    Hotel? _detail;
+    int _request = 0;
 
     @override
     void initState() {
         super.initState();
-        final s = tripSearchStore;
         exchangeRates.refresh();
-        widget.catalog
-            .fetchHotel(widget.hotelId, checkIn: s.checkIn, checkOut: s.checkOut, adults: s.adults)
-            .then((_) {
-                if (mounted) setState(() => _loading = false);
-            })
-            .catchError((_) {
-                if (mounted) setState(() => _loading = false);
-            });
+        _load();
+    }
+
+    @override
+    void didUpdateWidget(HotelDetailView oldWidget) {
+        super.didUpdateWidget(oldWidget);
+        if (oldWidget.hotelId != widget.hotelId) { _detail = null; _load(); }
+    }
+
+    Future<void> _load() async {
+        final request = ++_request;
+        final s = tripSearchStore;
+        setState(() { _loading = true; _failed = false; _offerId = null; });
+        try {
+            final hotel = await widget.catalog.fetchHotel(widget.hotelId, checkIn: s.checkIn,
+                checkOut: s.checkOut, adults: s.adults, children: s.children);
+            if (mounted && request == _request) setState(() { _detail = hotel; _loading = false; });
+        } catch (_) {
+            if (mounted && request == _request) setState(() { _failed = true; _loading = false; });
+        }
+    }
+
+    Future<void> _changeDates() async {
+        final today = DateUtils.dateOnly(DateTime.now());
+        final dates = await showDateRangePicker(context: context, firstDate: today,
+            lastDate: DateTime(today.year + 3, 12, 31));
+        if (!mounted || dates == null) return;
+        tripSearchStore.setDates(dates.start, dates.end);
+        await _load();
     }
 
     /// Every Offer on the property, cheapest first — the order the rooms arrive in.
@@ -74,7 +97,8 @@ class _HotelDetailViewState extends State<HotelDetailView> {
 
     @override
     Widget build(BuildContext context) {
-        final hotel = widget.catalog.hotel(widget.hotelId);
+        final hotel = _detail ?? ((_failed || _loading) ? widget.catalog.hotel(widget.hotelId) : null);
+        final t = AppLocalizations.of(context)!;
         final skin = StaySkin.of(context);
 
         if (hotel == null) {
@@ -82,6 +106,7 @@ class _HotelDetailViewState extends State<HotelDetailView> {
                 appBar: AppBar(),
                 body: _loading
                     ? const Center(child: CircularProgressIndicator())
+                    : _failed ? Center(child: TextButton(onPressed: _load, child: Text(t.common_retry)))
                     : const EmptyState(
                         icon: Icons.hotel_outlined,
                         title: 'Hotel not found',
@@ -97,7 +122,7 @@ class _HotelDetailViewState extends State<HotelDetailView> {
             listenable: Listenable.merge([tripSearchStore, uiSettingsStore, exchangeRates]),
             builder: (context, _) {
                 final currency = uiSettingsStore.displayCurrency;
-                final selected = _selected(hotel);
+                final selected = _loading || _failed || hotel.ratesFailed || hotel.maintenance ? null : _selected(hotel);
                 final reviews = widget.catalog.reviewsFor(hotel.id);
 
                 return Scaffold(
@@ -114,13 +139,22 @@ class _HotelDetailViewState extends State<HotelDetailView> {
                                         : ThemeMode.dark,
                                 ),
                             ),
-                            PropertyDescription(hotel: hotel, currency: currency),
+                            PropertyDescription(hotel: hotel, currency: currency,
+                                showRate: !_loading && !_failed && !hotel.ratesFailed && !hotel.maintenance),
                             const SizedBox(height: 28),
-                            if (_loading && hotel.rooms.isEmpty)
+                            if (_loading)
                                 const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 40),
                                     child: Center(child: CircularProgressIndicator()),
                                 )
+                            else if (hotel.maintenance)
+                                Center(child: Text(t.hotels_maintenance_title))
+                            else if (_failed || hotel.ratesFailed || hotel.rooms.isEmpty)
+                                Column(children: [
+                                    Text(_failed || hotel.ratesFailed ? t.property_rooms_ratesFailed : t.property_rooms_noRooms),
+                                    TextButton(onPressed: _failed || hotel.ratesFailed ? _load : _changeDates,
+                                        child: Text(_failed || hotel.ratesFailed ? t.common_retry : t.property_rooms_changeDates)),
+                                ])
                             else
                                 // What the Tip points at: picking a room is what turns a
                                 // stay into something bookable. See #62.

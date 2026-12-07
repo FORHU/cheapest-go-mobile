@@ -269,6 +269,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
             currency: uiSettingsStore.displayCurrency,
             roomName: _room?.name,
             adults: tripSearchStore.adults,
+            children: tripSearchStore.children,
             expectedTotal: expected,
         );
     }
@@ -327,6 +328,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                 propertyImage: hotel.photos.isEmpty ? null : hotel.photos.first,
                 roomName: _room?.name,
                 adults: tripSearchStore.adults,
+                children: tripSearchStore.children,
                 specialRequests: _requests.text.trim(),
             );
 
@@ -353,6 +355,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                 propertyImage: hotel.photos.isEmpty ? null : hotel.photos.first,
                 roomName: _room?.name,
                 adults: tripSearchStore.adults,
+                children: tripSearchStore.children,
                 specialRequests: _requests.text.trim(),
             );
 

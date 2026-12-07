@@ -115,6 +115,7 @@ class _StepSearchState extends State<StepSearch>
   Timer? _debounce;
   bool _looking = false;
   bool _searched = false;
+  String _optionsQuery = '';
 
   /// Offered on the "where" step while the field is empty. See [_loadQuickPicks].
   List<String> _recent = const [];
@@ -253,6 +254,7 @@ class _StepSearchState extends State<StepSearch>
         // flaky signal into a field that looks broken. `_searched` is left alone with them,
         // so "no places match" is never shown over a list that still has places in it.
         if (found != null) {
+          _optionsQuery = value.trim();
           _options = found.take(_maxOptions).toList();
           _searched = value.trim().length >= 2;
         }
@@ -305,7 +307,16 @@ class _StepSearchState extends State<StepSearch>
     _StepId.who => true,
   };
 
-  void _next() {
+  Future<void> _next() async {
+    final q = _query.text.trim();
+    if (_step == _StepId.where && _place == null && q.length >= 2) {
+      final ask = _ask;
+      final rows = _optionsQuery == q ? _options : await destinationsApi.search(q);
+      if (!mounted || ask != _ask || _step != _StepId.where) return;
+      String normalize(String text) => text.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+      final matches = rows?.where((row) => normalize(row.name) == normalize(q));
+      if (matches?.length == 1 && matches!.single.isHotel) _pick(matches.single);
+    }
     // Pressed before the step has an answer: say so and put the cursor where the answer
     // goes, rather than sitting there greyed out. V2's `next()` does exactly this.
     if (!_answered) {
@@ -322,6 +333,7 @@ class _StepSearchState extends State<StepSearch>
         _index++;
         _query.clear();
         _options = const [];
+        _optionsQuery = '';
         _searched = false;
       });
       return;
@@ -335,8 +347,14 @@ class _StepSearchState extends State<StepSearch>
     store.setAdults(_adults);
 
     if (widget.mode == StepMode.stays) {
-      store.setDestination(_place!);
-      context.go('/hotels');
+      store.setChildren(_children);
+      final place = _place!;
+      if (place.isHotel) {
+        context.go('/hotel/${Uri.encodeComponent(place.id)}');
+      } else {
+        store.setDestination(place);
+        context.go('/hotels');
+      }
     } else {
       if (_origin?.iata != null) store.setOrigin(_origin!.iata!);
       if (_destination?.iata != null) store.setAirport(_destination!.iata!);
@@ -409,18 +427,6 @@ class _StepSearchState extends State<StepSearch>
     _debounce?.cancel();
     _ask++;
 
-    // A property is not a "where" — it is the answer to the whole search.
-    //
-    // Somebody who types a hotel's name has already chosen; sending them to a results page
-    // for a town of that name answers a question they did not ask. The endpoint began
-    // offering properties beside places, and mobile kept treating every row as somewhere to
-    // search, so "Casa La El Baguio" ran a stay search for a place called Casa La El Baguio.
-    // app-v2 has opened the property page for this case all along.
-    if (option.isHotel) {
-      context.go('/hotel/${option.id}');
-      return;
-    }
-
     // Only a stay, and only a place: an airport is picked on the way to somewhere, and a
     // property is not a destination to offer back as a chip that would search for its name.
     if (_step == _StepId.where && option.kind == DestinationKind.city) {
@@ -441,6 +447,7 @@ class _StepSearchState extends State<StepSearch>
       }
       _query.text = option.name;
       _options = const [];
+      _optionsQuery = '';
       _searched = false;
       _looking = false;
     });
@@ -705,6 +712,8 @@ class _StepSearchState extends State<StepSearch>
                       enabledBorder: _fieldEdge,
                       focusedBorder: _fieldEdge,
                     ),
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _next(),
                     onChanged: (v) => _onTyped(v, airports: airports),
                   ),
                   if (_options.isNotEmpty)
@@ -833,7 +842,7 @@ class _StepSearchState extends State<StepSearch>
                 value: _adults,
                 fewerLabel: t.search_steps_fewerAdults,
                 moreLabel: t.search_steps_moreAdults,
-                onChanged: (v) => setState(() => _adults = v.clamp(1, 9)),
+                onChanged: (v) => setState(() => _adults = v.clamp(1, 8)),
               ),
               Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
               Counter(

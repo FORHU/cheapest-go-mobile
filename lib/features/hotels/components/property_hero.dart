@@ -41,7 +41,7 @@ class _PropertyHeroState extends State<PropertyHero> {
         super.dispose();
     }
 
-    List<String> get _photos => widget.hotel.photos;
+    List<String> get _photos => widget.hotel.propertyPhotos;
 
     /// Moves to a photograph, from an arrow or a dot. The same animation either way.
     void _to(int i) => _pages.animateToPage(
