@@ -128,7 +128,7 @@ class StayCardModel extends ChangeNotifier {
         final id = hotel.id;
         final selection = _selection;
         final s = tripSearchStore;
-        catalog.fetchHotel(id, checkIn: s.checkIn, checkOut: s.checkOut, adults: s.adults).then(
+        catalog.fetchHotel(id, checkIn: s.checkIn, checkOut: s.checkOut, adults: s.adults, children: s.children).then(
             (fetched) {
                 // The card may already have moved to another pin.
                 if (fetched == null || selection != _selection) return;

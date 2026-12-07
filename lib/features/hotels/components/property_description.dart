@@ -9,10 +9,11 @@ import 'package:cheapest_go_mobile/shared/utils/money.dart';
 /// What the property is: its score, its nightly rate, what it offers, and what it says about
 /// itself. See #40 and V2's `property-description.tsx`.
 class PropertyDescription extends StatefulWidget {
-    const PropertyDescription({required this.hotel, required this.currency, super.key});
+    const PropertyDescription({required this.hotel, required this.currency, this.showRate = true, super.key});
 
     final Hotel hotel;
     final String currency;
+    final bool showRate;
 
     @override
     State<PropertyDescription> createState() => _PropertyDescriptionState();
@@ -54,7 +55,7 @@ class _PropertyDescriptionState extends State<PropertyDescription> {
                                     ),
                                 ),
                             const Spacer(),
-                            Column(
+                            if (widget.showRate && hotel.priceKnown) Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                     Text(
