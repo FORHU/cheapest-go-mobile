@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.10.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.9.0...cheapest_go_mobile-v1.10.0) (2026-12-07)
+
+
+### Features
+
+* add step search UI, hotel views, travel catalogs, and location stores ([4e5a91c](https://github.com/FORHU/cheapest-go-mobile/commit/4e5a91c8d23e704e39a3597c270e880d3830f187))
+* add step search UI, hotel views, travel catalogs, and location stores ([bbbe885](https://github.com/FORHU/cheapest-go-mobile/commit/bbbe885b16a03e3a7b07038c142ac714bc39af46))
+
+
+### Bug Fixes
+
+* **hotels:** open the available named stay on the map ([ceeb653](https://github.com/FORHU/cheapest-go-mobile/commit/ceeb653b99b73137d70572ed5c2ef1f7004d796a))
+* **mobile:** pin the web translations used by hotel availability ([23c6486](https://github.com/FORHU/cheapest-go-mobile/commit/23c6486629063cfbc52ba212da706be76178b8a6))
+
 ## [1.9.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.8.1...cheapest_go_mobile-v1.9.0) (2026-12-06)
 
 
