@@ -350,7 +350,9 @@ class _StepSearchState extends State<StepSearch>
       store.setChildren(_children);
       final place = _place!;
       if (place.isHotel) {
-        context.go('/hotel/${Uri.encodeComponent(place.id)}');
+        context.go(Uri(path: '/hotels', queryParameters: {
+          'hotelId': place.id, 'destination': place.name,
+        }).toString());
       } else {
         store.setDestination(place);
         context.go('/hotels');

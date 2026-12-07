@@ -74,7 +74,7 @@ class StayCardModel extends ChangeNotifier {
     int _selection = 0;
 
     /// Opens the card on [hotel], or closes it when given nothing.
-    void show(Hotel? hotel) {
+    void show(Hotel? hotel, {bool hasDetail = false}) {
         if (hotel?.id == _hotel?.id) return;
 
         _hotel = hotel;
@@ -88,7 +88,7 @@ class StayCardModel extends ChangeNotifier {
         if (hotel == null) return;
 
         _arm();
-        _loadGallery();
+        if (!hasDetail) _loadGallery();
     }
 
     void page(int step) {
