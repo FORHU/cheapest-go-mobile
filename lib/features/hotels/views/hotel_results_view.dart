@@ -27,9 +27,11 @@ import 'package:cheapest_go_mobile/shared/utils/format.dart';
 /// distance to a terminal. That was v1's question. V2 asks about a destination, and a
 /// destination has no terminal to be near.
 class HotelResultsView extends StatefulWidget {
-    const HotelResultsView({this.catalog = travelCatalog, this.showBack = true, super.key});
+    const HotelResultsView({this.catalog = travelCatalog, this.showBack = true, this.hotelId, this.hotelName, super.key});
 
     final TravelCatalog catalog;
+    final String? hotelId;
+    final String? hotelName;
 
     /// False when shown inside a tab rather than opened as a page.
     final bool showBack;
@@ -47,6 +49,8 @@ class _HotelResultsViewState extends State<HotelResultsView> {
     bool _loading = false;
     bool _failed = false;
     String? _selectedId;
+    Hotel? _namedHotel;
+    int _request = 0;
 
 
     String? _lastLoadedCode;
@@ -85,6 +89,16 @@ class _HotelResultsViewState extends State<HotelResultsView> {
         _lastAdults = s.adults;
         _lastChildren = s.children;
 
+        final id = widget.hotelId;
+        if (id != null) {
+            _loading = true;
+            _failed = false;
+            _namedHotel = null;
+            _selectedId = null;
+            _card.show(null);
+            _loadNamedHotel(id, ++_request);
+            return;
+        }
         if (widget.catalog.hotelsNear(_searchKey).isEmpty && mounted) {
             setState(() {
                 _loading = true;
@@ -117,6 +131,28 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                     });
                 }
             });
+    }
+
+    Future<void> _loadNamedHotel(String id, int request) async {
+        final s = tripSearchStore;
+        try {
+            final hotel = await widget.catalog.fetchHotel(id, checkIn: s.checkIn, checkOut: s.checkOut,
+                adults: s.adults, children: s.children);
+            if (!mounted || request != _request) return;
+            setState(() {
+                _loading = false;
+                _failed = hotel?.ratesFailed ?? false;
+                _namedHotel = hotel;
+                if (hotel != null && hotel.priceKnown && !_failed && !hotel.maintenance) {
+                    _filters = const StayFilters();
+                    _mapView = true;
+                    _selectedId = id;
+                    _card.show(hotel, hasDetail: true);
+                }
+            });
+        } catch (_) {
+            if (mounted && request == _request) setState(() { _loading = false; _failed = true; });
+        }
     }
 
     /// The stays that were still being collected when the first answer came back.
@@ -159,9 +195,13 @@ class _HotelResultsViewState extends State<HotelResultsView> {
     /// Which search these results belong to: the destination a person chose, or the airport
     /// when they have not chosen one. A city suggestion carries no IATA code, so keying on the
     /// airport would answer Seoul with Manila.
-    String get _searchKey => tripSearchStore.destination?.id ?? tripSearchStore.airportCode;
+    String get _searchKey => widget.hotelId ?? tripSearchStore.destination?.id ?? tripSearchStore.airportCode;
 
-    List<Hotel> get _all => widget.catalog.hotelsNear(_searchKey);
+    List<Hotel> get _all {
+        if (widget.hotelId == null) return widget.catalog.hotelsNear(_searchKey);
+        final hotel = _namedHotel;
+        return hotel != null && hotel.priceKnown && !hotel.maintenance && !_failed ? [hotel] : [];
+    }
 
     double get _priceFloor =>
         _all.isEmpty ? 0 : _all.map((h) => h.fromRate.toDouble()).reduce((a, b) => a < b ? a : b);
@@ -223,7 +263,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             _openStay(hotel);
             return;
         }
-        _card.show(hotel);
+        _card.show(hotel, hasDetail: widget.hotelId != null);
         setState(() => _selectedId = hotel.id);
     }
 
@@ -306,13 +346,15 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                         // different answers, and used to read identically (#73). "We couldn't
                         // find hotels" under a supplier outage tells someone the city is full
                         // when nobody ever asked it.
+                        else if (_namedHotel?.maintenance == true)
+                            Positioned.fill(child: StayStatus(title: t.hotels_maintenance_title, lines: const []))
                         else if (_failed)
                             Positioned.fill(
                                 child: StayStatus(
                                     title: t.errors_generic,
                                     lines: [t.mobile_hotels_partnersUnreachable],
                                     actionLabel: t.auth_tryAgain,
-                                    action: () => _fetchIfNeeded(force: true),
+                                    action: () => setState(() => _fetchIfNeeded(force: true)),
                                 ),
                             )
                         else if (shown.isEmpty)
@@ -320,7 +362,8 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                 child: StayStatus(
                                     title: t.search_v2_noAccommodations,
                                     lines: [
-                                        t.mobile_hotels_noneFoundIn(s.destinationLabel),
+                                        if (widget.hotelId != null && _all.isEmpty) t.property_rooms_noRooms
+                                        else t.mobile_hotels_noneFoundIn(widget.hotelName ?? s.destinationLabel),
                                         if (_filters.narrowedWithin(_priceFloor, _priceCeiling))
                                             t.hotels_filters_clear,
                                     ],
@@ -336,7 +379,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                             child: SafeArea(
                                 bottom: false,
                                 child: StayTopBar(
-                                    query: s.destinationLabel,
+                                    query: widget.hotelName ?? _namedHotel?.name ?? s.destinationLabel,
                                     // V2's StayEditor label: the nights and who is coming, as
                                     // one control for the two questions the landing asked.
                                     dateLabel: '${formatDateRange(s.checkIn, s.checkOut)}'
@@ -395,7 +438,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
     /// The property page is `/hotel/:id` — singular, as every other caller has it. Pushing
     /// `/hotels/<id>` landed on the router's not-found page, and nothing caught it because
     /// no test followed a result card through to the property.
-    void _openStay(Hotel hotel) => context.push('/hotel/${hotel.id}');
+    void _openStay(Hotel hotel) => context.push('/hotel/${Uri.encodeComponent(hotel.id)}');
 }
 
 /// The count, the handle that puts the cards away, and the cards themselves.
