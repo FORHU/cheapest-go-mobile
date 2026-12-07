@@ -102,7 +102,11 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
         ),
         // The same hotel and golf lists, opened as pages from Home, the airport
         // hub, checkout and trips.
-        GoRoute(path: '/hotels', builder: (_, _) => const Scaffold(body: HotelResultsView())),
+        GoRoute(path: '/hotels', builder: (_, state) {
+          final params = state.uri.queryParameters;
+          return Scaffold(body: HotelResultsView(key: ValueKey(params['hotelId']),
+            hotelId: params['hotelId'], hotelName: params['destination']));
+        }),
         // Closed where golf is not on sale, the way the segment and the Stay & Play half are.
         // Hiding the ways in only stops people finding it; this is what stops a deep link, a
         // notification or an old bookmark reaching it. Home rather than an error, because on

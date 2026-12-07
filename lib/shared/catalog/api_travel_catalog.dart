@@ -509,14 +509,13 @@ class ApiTravelCatalog implements TravelCatalog {
                 // choosing terms. See its ADR 0005 and ADR-0007 in the web repo.
                 final offers = _parseOffers(r);
                 final best = offers.isEmpty ? null : offers.first;
+                final nightly = best?.nightlyRate ?? (r['price'] as num?)?.round() ?? (r['gross'] as num?)?.round();
+                if (nightly == null || nightly <= 0) continue;
                 rooms.add(Room(
                   id: r['id']?.toString() ?? r['offerId']?.toString() ?? '${id}_r$i',
                   name: r['name']?.toString() ?? r['roomName']?.toString() ?? 'Room ${i + 1}',
                   meta: best?.boardName ?? r['boardName']?.toString() ?? 'Room only',
-                  nightlyRate: best?.nightlyRate ??
-                      (r['price'] as num?)?.round() ??
-                      (r['gross'] as num?)?.round() ??
-                      (existing?.fromRate ?? 5000),
+                  nightlyRate: nightly,
                   cancellation: (best?.refundable ?? r['refundable'] == true)
                       ? (r['refundableTag']?.toString() ?? 'Free cancellation')
                       : null,

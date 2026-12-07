@@ -341,7 +341,9 @@ class _StayMapState extends State<StayMap> {
 
         await _frameHotels();
         await _redraw();
+        if (!mounted) return;
         _repaintCard();
+        if (widget.selectedId != null) await _revealCard();
     }
 
     /// Answers a press at [at], in the map's own logical pixels.
