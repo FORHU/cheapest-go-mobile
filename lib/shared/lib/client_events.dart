@@ -1,0 +1,76 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'package:http/http.dart' as http;
+import 'package:cheapest_go_mobile/shared/lib/env.dart';
+
+final _random = Random.secure();
+String newRequestId() {
+  final bytes = List.generate(16, (_) => _random.nextInt(256));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  final h = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+class ClientEvents {
+  bool enabled = false;
+  DateTime _next = DateTime.fromMillisecondsSinceEpoch(0);
+  void report(String kind, [String? id]) {
+    if (!enabled ||
+        DateTime.now().isBefore(_next) ||
+        _random.nextDouble() >= .1) {
+      return;
+    }
+    _next = DateTime.now().add(const Duration(seconds: 5));
+    unawaited(_send(kind, id ?? newRequestId()));
+  }
+
+  Future<void> _send(String kind, String id) async {
+    final client = http.Client();
+    try {
+      await client
+          .post(
+            Uri.parse('${env.webApiUrl}/api/v2/client-events'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'kind': kind,
+              'surface': 'flutter',
+              'requestId': id,
+            }),
+          )
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Reporting is independent of the original operation.
+    } finally {
+      client.close();
+    }
+  }
+}
+
+final clientEvents = ClientEvents();
+
+class ObservedClient extends http.BaseClient {
+  ObservedClient(this.inner);
+  final http.Client inner;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.origin != Uri.parse(env.webApiUrl).origin ||
+        !request.url.path.startsWith('/api/v2/')) {
+      return inner.send(request);
+    }
+    final id = newRequestId();
+    request.headers['X-Request-ID'] = id;
+    try {
+      final response = await inner.send(request);
+      if (response.statusCode >= 400) clientEvents.report('http', id);
+      return response;
+    } catch (_) {
+      clientEvents.report('network', id);
+      rethrow;
+    }
+  }
+
+  @override
+  void close() => inner.close();
+}
