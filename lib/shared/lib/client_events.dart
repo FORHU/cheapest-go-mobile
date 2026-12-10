@@ -50,6 +50,32 @@ class ClientEvents {
 
 final clientEvents = ClientEvents();
 
+class BookingWorkflows {
+  final _ids = <String, String>{};
+  final _checkout = <String>{};
+  String? forPath(String path, String requestId) {
+    final match = RegExp(
+      r'^/api/v2/(hotels|flights|golf)/([^/]+)',
+    ).firstMatch(path);
+    if (match == null) return null;
+    final product = match[1]!, action = match[2]!;
+    if (action == 'search' && _checkout.remove(product)) _ids.remove(product);
+    if (const {
+      'prebook',
+      'revalidate',
+      'book',
+      'create-payment',
+      'confirm',
+      'bookings',
+    }.contains(action)) {
+      _checkout.add(product);
+    }
+    return _ids.putIfAbsent(product, () => requestId);
+  }
+}
+
+final _workflows = BookingWorkflows();
+
 class ObservedClient extends http.BaseClient {
   ObservedClient(this.inner);
   final http.Client inner;
@@ -61,6 +87,8 @@ class ObservedClient extends http.BaseClient {
     }
     final id = newRequestId();
     request.headers['X-Request-ID'] = id;
+    final workflow = _workflows.forPath(request.url.path, id);
+    if (workflow != null) request.headers['X-Workflow-ID'] = workflow;
     try {
       final response = await inner.send(request);
       if (response.statusCode >= 400) clientEvents.report('http', id);
