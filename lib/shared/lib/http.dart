@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:cheapest_go_mobile/shared/lib/client_events.dart';
 import 'package:http/http.dart' as http_pkg;
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
 import 'package:cheapest_go_mobile/shared/lib/env.dart';
@@ -30,7 +31,7 @@ class HttpRequestOptions {
 
 class HttpClientAdapter {
   HttpClientAdapter({http_pkg.Client? client})
-      : _client = client ?? http_pkg.Client(),
+      : _client = ObservedClient(client ?? http_pkg.Client()),
         _clientWasGiven = client != null;
 
   final http_pkg.Client _client;
@@ -380,7 +381,7 @@ class HttpClientAdapter {
     // A client of its own, so hanging up ends only this connection and never a request that
     // happens to share the app's. An injected one is the exception: a test installs it to be
     // used, and closing it is that test's business rather than this stream's.
-    final client = _clientWasGiven ? _client : http_pkg.Client();
+    final client = _clientWasGiven ? _client : ObservedClient(http_pkg.Client());
     void hangUp() { if (!_clientWasGiven) client.close(); }
     final req = http_pkg.Request(method, _uri(url))
       ..headers.addAll({..._authHeaders(options), 'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'});
