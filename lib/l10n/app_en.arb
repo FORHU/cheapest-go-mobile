@@ -100,6 +100,11 @@
       "email": {}
     }
   },
+  "@checkout_fromTime": {
+    "placeholders": {
+      "time": {}
+    }
+  },
   "@checkout_guestsCount": {
     "placeholders": {
       "count": {
@@ -183,6 +188,11 @@
   "@checkout_summary_youSave": {
     "placeholders": {
       "amount": {}
+    }
+  },
+  "@checkout_untilTime": {
+    "placeholders": {
+      "time": {}
     }
   },
   "@checkout_userDetails_childN": {
@@ -1026,6 +1036,66 @@
       }
     }
   },
+  "@recommendations_cta_partner": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@recommendations_deal_ends": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "@recommendations_partnerLine_activity": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@recommendations_partnerLine_airport_service": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@recommendations_partnerLine_esim": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@recommendations_partnerLine_flight": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@recommendations_partnerLine_hotel": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@recommendations_partnerLine_insurance": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@recommendations_partnerLine_transfer": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@recommendations_price_from": {
+    "placeholders": {
+      "price": {}
+    }
+  },
+  "@recommendations_price_nightly": {
+    "placeholders": {
+      "price": {}
+    }
+  },
+  "@recommendations_price_total": {
+    "placeholders": {
+      "price": {}
+    }
+  },
   "@reviewsSection_basedOnReview": {
     "placeholders": {
       "count": {}
@@ -1397,7 +1467,7 @@
   "about_transparentTitle": "Transparent pricing",
   "about_valuesTitle": "What makes us different",
   "about_whatWeDoTitle": "What we do",
-  "about_whoBody": "AirangGo is operated by FORHU Inc., headquartered at 30 Wall Street, 8th Floor, New York, NY 10005, United States. Questions, feedback, or partnership ideas are always welcome.",
+  "about_whoBody": "AirangGo is operated by FORHU Inc. Questions, feedback, or partnership ideas are always welcome.",
   "about_whoTitle": "Who runs AirangGo",
   "account_preferences_displayCurrency": "Display Currency",
   "account_preferences_emailNotifications": "Email notifications",
@@ -1453,6 +1523,8 @@
   "auth_checkInbox": "Check your inbox",
   "auth_chooseStrong": "Choose a strong password for your account.",
   "auth_clickLinkSuffix": ". Click the link in the email to set a new password.",
+  "auth_confirmPassword": "Confirm password",
+  "auth_confirmPasswordRequired": "Please confirm your password",
   "auth_createAccount": "Create account",
   "auth_createOne": "Create one",
   "auth_createYourAccount": "Create your account",
@@ -1467,17 +1539,21 @@
   "auth_forgotPitch": "Locked out is temporary. Your trips are still where you left them.",
   "auth_forgotSubtitle": "We will email you a link to set a new one",
   "auth_haveAccount": "Already have an account?",
+  "auth_hideConfirmation": "Hide password confirmation",
   "auth_hidePassword": "Hide password",
   "auth_lastName": "Last name",
   "auth_lastNameShort": "Last",
   "auth_loginPitch": "Your trips, your saved searches, and every booking in one place.",
+  "auth_newPassword": "New password",
   "auth_noAccount": "Don't have an account?",
   "auth_noResetToken": "No reset token found. Please use the link sent to your email.",
   "auth_notUsedBefore": "Choose something you have not used here before",
+  "auth_password": "Password",
   "auth_passwordPlaceholder": "Your password",
   "auth_passwordRequired": "Password is required",
   "auth_passwordUpdated": "Password updated",
   "auth_passwordWeak": "Password does not meet requirements",
+  "auth_passwordsDoNotMatch": "Passwords do not match",
   "auth_registerPitch": "One account. Every fare we can find, on every route we cover.",
   "auth_registerSubtitle": "Start finding the cheapest fares worldwide",
   "auth_repeatPassword": "Repeat your password",
@@ -1485,6 +1561,7 @@
   "auth_resetYourPassword": "Reset your password",
   "auth_sendResetLink": "Send reset link",
   "auth_setNewPassword": "Set a new password",
+  "auth_showConfirmation": "Show password confirmation",
   "auth_showPassword": "Show password",
   "auth_signInToContinue": "Sign in to your account to continue",
   "auth_signInWithGoogle": "Sign in with Google",
@@ -1529,6 +1606,7 @@
   "checkout_bookingPage_stillWorking": "Still working on it — this page updates by itself.",
   "checkout_bookingPage_viewTrips": "View my trips",
   "checkout_bookingReference": "Booking Reference",
+  "checkout_cancellationLabel": "Cancellation",
   "checkout_cancellation_cancelAfter": "Cancel after",
   "checkout_cancellation_cancelBy": "Cancel by",
   "checkout_cancellation_description": "How much will it cost to cancel the rooms?",
@@ -1638,14 +1716,19 @@
   "checkout_flight_summary_showItineraries": "Show flight itineraries",
   "checkout_flight_summary_totalPrice": "total price",
   "checkout_flight_whosFlying": "Who's flying?",
+  "checkout_fromTime": "from {time}",
   "checkout_goBack": "← Go back",
   "checkout_goBackBtn": "Go back",
   "checkout_guestDetails": "Guest details",
   "checkout_guestLabel": "Guest",
   "checkout_guestsCount": "{count, plural, one {# guest} other {# guests}}",
+  "checkout_guestsOnReservation": "Guests on the reservation",
+  "checkout_hotelReference": "Hotel reference",
+  "checkout_hotelReferenceHint": "The property knows your booking by this number.",
   "checkout_keepExistingBooking": "Keep existing booking",
   "checkout_loadingCheckout": "Loading checkout…",
   "checkout_loadingPaymentForm": "Loading payment form...",
+  "checkout_meals": "Meals",
   "checkout_modifyBooking": "Modify booking",
   "checkout_multiRoom_description": "Booking several rooms at once isn't available yet — this checkout is for a single room for your whole party. Please book rooms separately for now.",
   "checkout_multiRoom_title": "One room at a time",
@@ -1710,6 +1793,7 @@
   "checkout_promos_seasonal": "Seasonal",
   "checkout_promos_until": "Until {date}",
   "checkout_promos_upTo": "Up to {amount}",
+  "checkout_propertyPhone": "Property phone",
   "checkout_rating_average": "Average",
   "checkout_rating_exceptional": "Exceptional",
   "checkout_rating_fabulous": "Fabulous",
@@ -1830,6 +1914,7 @@
   "checkout_unavailable_chooseAnother": "Choose another room",
   "checkout_unavailable_description": "Someone else booked it, or the hotel closed it, while you were deciding. You have not been charged.",
   "checkout_unavailable_title": "This room is no longer available",
+  "checkout_untilTime": "until {time}",
   "checkout_userDetails_age": "Age",
   "checkout_userDetails_agePlaceholder": "0–17",
   "checkout_userDetails_childN": "CHILD {n}",
@@ -2630,7 +2715,7 @@
   "languagePicker_label": "Select language",
   "legal_content_cookie_changes_body": "We may update this Cookie Policy from time to time to reflect changes in technology, regulation, or our use of cookies. When we make material changes, we will update the \"Last Updated\" date at the top of this page. Continued use of the Platform after changes are posted constitutes your acceptance of the revised policy.",
   "legal_content_cookie_changes_title": "Changes to This Cookie Policy",
-  "legal_content_cookie_contact_address": "🏢 FORHU Inc. · 30 Wall Street, 8th Floor · New York, NY 10005 · USA",
+  "legal_content_cookie_contact_address": "🏢 FORHU Inc.",
   "legal_content_cookie_contact_email": "📧 support@cheapestgo.com",
   "legal_content_cookie_contact_intro": "For questions about our use of cookies:",
   "legal_content_cookie_contact_title": "Contact",
@@ -2684,7 +2769,7 @@
   "legal_content_cookie_whyWeUse_items_5": "Measure performance and understand how visitors use our platform",
   "legal_content_cookie_whyWeUse_items_6": "Personalize content and show relevant deals and recommendations",
   "legal_content_cookie_whyWeUse_title": "Why We Use Cookies",
-  "legal_content_deleteAccount_contact_address": "🏢 FORHU Inc. · 30 Wall Street, 8th Floor · New York, NY 10005 · USA",
+  "legal_content_deleteAccount_contact_address": "🏢 FORHU Inc.",
   "legal_content_deleteAccount_contact_email": "📧 support@cheapestgo.com",
   "legal_content_deleteAccount_contact_intro": "For deletion requests, or any question about the data we hold:",
   "legal_content_deleteAccount_contact_title": "Contact",
@@ -2715,7 +2800,7 @@
   "legal_content_privacy_changes_title": "Changes to This Policy",
   "legal_content_privacy_childrensPrivacy_body": "AirangGo is not intended for children under the age of 18. We do not knowingly collect personal information from children. If you believe we have inadvertently collected information from a child, please contact us immediately at support@cheapestgo.com and we will delete such information promptly.",
   "legal_content_privacy_childrensPrivacy_title": "Children's Privacy",
-  "legal_content_privacy_contact_address": "🏢 FORHU Inc. · 30 Wall Street, 8th Floor · New York, NY 10005 · USA",
+  "legal_content_privacy_contact_address": "🏢 FORHU Inc.",
   "legal_content_privacy_contact_email": "📧 support@cheapestgo.com",
   "legal_content_privacy_contact_intro": "For privacy-related inquiries, requests, or complaints:",
   "legal_content_privacy_contact_title": "Contact Us",
@@ -2771,7 +2856,7 @@
   "legal_content_privacy_internationalTransfers_title": "International Data Transfers",
   "legal_content_privacy_security_body": "We implement industry-standard technical and organizational measures to protect your personal data, including encryption in transit (TLS/HTTPS), encryption at rest, access controls, and regular security reviews. Payment data is handled exclusively by Stripe, which is PCI DSS compliant. However, no method of transmission over the internet is completely secure, and we cannot guarantee absolute security.",
   "legal_content_privacy_security_title": "Security",
-  "legal_content_privacy_whoWeAre_para1": "AirangGo (\"we,\" \"us,\" or \"our\") is an online travel agency operated by FORHU Inc., located at 30 Wall Street, 8th Floor, New York, NY 10005, United States. We provide hotel booking, flight package, and travel deal services primarily to travelers in Southeast Asia through our website and mobile platform.",
+  "legal_content_privacy_whoWeAre_para1": "AirangGo (\"we,\" \"us,\" or \"our\") is an online travel agency operated by FORHU Inc. We provide hotel booking, flight package, and travel deal services primarily to travelers in Southeast Asia through our website and mobile platform.",
   "legal_content_privacy_whoWeAre_para2After": ".",
   "legal_content_privacy_whoWeAre_para2Before": "For questions regarding this Privacy Policy, contact us at",
   "legal_content_privacy_whoWeAre_title": "Who We Are",
@@ -2806,7 +2891,7 @@
   "legal_content_refund_cancellationTypes_partial_body": "A partial refund applies depending on when you cancel relative to the check-in date. The penalty amount and cutoff dates are displayed before you confirm payment.",
   "legal_content_refund_cancellationTypes_partial_heading": "Partially Refundable",
   "legal_content_refund_cancellationTypes_title": "Hotel Cancellation Types",
-  "legal_content_refund_contact_address": "🏢 FORHU Inc. · 30 Wall Street, 8th Floor · New York, NY 10005 · USA",
+  "legal_content_refund_contact_address": "🏢 FORHU Inc.",
   "legal_content_refund_contact_email": "📧 support@cheapestgo.com",
   "legal_content_refund_contact_intro": "For all refund and cancellation queries, please have your booking reference number ready and reach us at:",
   "legal_content_refund_contact_outro": "We aim to respond to all refund requests within 1–2 business days.",
@@ -2844,7 +2929,7 @@
   "legal_content_refund_supplierCancellations_items_3": "We will assist you in finding alternative accommodation where possible, though we cannot guarantee a replacement",
   "legal_content_refund_supplierCancellations_note": "AirangGo is not liable for losses arising from supplier cancellations, including transportation costs, additional hotel nights booked elsewhere, or consequential losses. We recommend purchasing travel insurance to cover such events.",
   "legal_content_refund_supplierCancellations_title": "Supplier Cancellations and Force Majeure",
-  "legal_content_terms_acceptance_body": "By accessing or using the AirangGo website and services (the \"Platform\"), you agree to be bound by these Terms of Service (\"Terms\") and all applicable laws and regulations. If you do not agree to these Terms, you may not use the Platform. AirangGo is operated by FORHU Inc., 30 Wall Street, 8th Floor, New York, NY 10005, United States. These Terms constitute a legally binding agreement between you and AirangGo.",
+  "legal_content_terms_acceptance_body": "By accessing or using the AirangGo website and services (the \"Platform\"), you agree to be bound by these Terms of Service (\"Terms\") and all applicable laws and regulations. If you do not agree to these Terms, you may not use the Platform. AirangGo is operated by FORHU Inc. These Terms constitute a legally binding agreement between you and AirangGo.",
   "legal_content_terms_acceptance_title": "Acceptance of Terms",
   "legal_content_terms_accountRegistration_intro": "To access certain features of the Platform, you may need to create an account. You agree to:",
   "legal_content_terms_accountRegistration_items_1": "Provide accurate and truthful information during registration",
@@ -2869,7 +2954,7 @@
   "legal_content_terms_cancellations_title": "Cancellations and Refunds",
   "legal_content_terms_changes_body": "AirangGo reserves the right to modify these Terms at any time. We will notify registered users of material changes via email and by posting an updated version on the Platform with a revised \"Last Updated\" date. Your continued use of the Platform after changes take effect constitutes your acceptance of the revised Terms.",
   "legal_content_terms_changes_title": "Changes to These Terms",
-  "legal_content_terms_contact_address": "🏢 FORHU Inc. · 30 Wall Street, 8th Floor · New York, NY 10005 · USA",
+  "legal_content_terms_contact_address": "🏢 FORHU Inc.",
   "legal_content_terms_contact_email": "📧 support@cheapestgo.com",
   "legal_content_terms_contact_intro": "For questions about these Terms:",
   "legal_content_terms_contact_title": "Contact",
@@ -2925,7 +3010,7 @@
   "legal_deleteAccountPolicy_pageTitle": "Delete Your Account",
   "legal_deleteAccountPolicy_title": "Delete Your Account | AirangGo",
   "legal_layout_breadcrumb": "AirangGo · Legal",
-  "legal_layout_contact_address": "FORHU Inc. · 30 Wall Street, 8th Floor · New York, NY 10005 · United States",
+  "legal_layout_contact_address": "FORHU Inc.",
   "legal_layout_contact_contactLine": "Contact us at",
   "legal_layout_contact_heading": "Questions about this document?",
   "legal_layout_contents": "Contents",
@@ -3467,6 +3552,28 @@
   "pwa_installPrompt_dismiss": "Not now",
   "pwa_installPrompt_install": "Install",
   "pwa_installPrompt_title": "Get the AirangGo app",
+  "recommendations_cta_flight": "Select flight",
+  "recommendations_cta_hotel": "View stay",
+  "recommendations_cta_partner": "Open {brand}",
+  "recommendations_deal_code": "Code",
+  "recommendations_deal_copied": "Copied",
+  "recommendations_deal_copy": "Copy",
+  "recommendations_deal_ends": "Ends {date}",
+  "recommendations_disclosure": "Picks marked Sponsored are from our partners. We may earn a commission if you book with them, at no extra cost to you.",
+  "recommendations_fromHint": "Indicative price from searches in the last 2 days. Current fares and availability may differ.",
+  "recommendations_opensNewTab": "(opens in a new tab)",
+  "recommendations_partnerLine_activity": "Tours and things to do on {brand}",
+  "recommendations_partnerLine_airport_service": "Fast track and lounges with {brand}",
+  "recommendations_partnerLine_esim": "Mobile data for your trip from {brand}",
+  "recommendations_partnerLine_flight": "Compare fares on {brand}",
+  "recommendations_partnerLine_hotel": "Compare more stays on {brand}",
+  "recommendations_partnerLine_insurance": "Travel insurance from {brand}",
+  "recommendations_partnerLine_transfer": "Airport transfers from {brand}",
+  "recommendations_price_from": "from {price}",
+  "recommendations_price_nightly": "{price} / night",
+  "recommendations_price_total": "{price} total",
+  "recommendations_sponsored": "Sponsored",
+  "recommendations_title": "Picked for your trip",
   "reviewsSection_aggregatedNote": "Guest score is based on aggregated ratings.",
   "reviewsSection_aggregatedScore": "Aggregated guest score",
   "reviewsSection_anonymous": "Anonymous",
