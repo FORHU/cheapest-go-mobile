@@ -85,12 +85,15 @@ class _SupportPanelState extends State<SupportPanel> {
     _box.requestFocus();
   }
 
-  void _send() {
+  Future<void> _send() async {
     final text = _draft.text;
-    if (text.trim().isEmpty || _store.sending) return;
+    if (text.trim().isEmpty || _store.sending || _store.attaching || _store.resolved) return;
     _draft.clear();
     setState(() {});
-    _store.send(text);
+    final sent = await _store.send(text);
+    if (!sent && mounted && _draft.text.isEmpty) {
+      setState(() => _draft.text = text);
+    }
   }
 
   void _pick(QuickQuestion q, AppLocalizations t) {
@@ -128,6 +131,8 @@ class _SupportPanelState extends State<SupportPanel> {
         final messages = _store.messages;
         final reference = _store.conversation?.reference;
         final availability = _store.availability;
+        final resolved = _store.resolved;
+        final composing = !resolved && !_store.checkingOnOpen;
         final reopen = availability != null && !availability.humanAvailable
             ? formatReopen(availability.nextOpening, Localizations.localeOf(context).languageCode)
             : null;
@@ -146,7 +151,7 @@ class _SupportPanelState extends State<SupportPanel> {
             child: Column(
               children: [
                 _Header(tone: tone, reference: reference, onClose: _store.close),
-                if (reopen != null)
+                if (composing && reopen != null)
                   // Said before they write: someone messaging at 2am should know when an answer
                   // is coming rather than watching an empty chat.
                   Container(
@@ -168,9 +173,9 @@ class _SupportPanelState extends State<SupportPanel> {
                     controller: _scroll,
                     padding: EdgeInsets.symmetric(horizontal: TwSpace.of(4), vertical: TwSpace.of(3)),
                     children: [
-                      if (messages.isEmpty && _answer == null)
+                      if (composing && messages.isEmpty && _answer == null)
                         _QuickQuestions(tone: tone, onPick: (q) => _pick(q, t)),
-                      if (_answer != null)
+                      if (composing && _answer != null)
                         _AutomatedAnswer(
                           tone: tone,
                           question: _answer!,
@@ -187,7 +192,7 @@ class _SupportPanelState extends State<SupportPanel> {
                     ],
                   ),
                 ),
-                if (_store.failed)
+                if (composing && _store.failed)
                   Padding(
                     padding: EdgeInsets.fromLTRB(TwSpace.of(4), 0, TwSpace.of(4), TwSpace.of(1)),
                     child: Semantics(
@@ -199,7 +204,7 @@ class _SupportPanelState extends State<SupportPanel> {
                       ),
                     ),
                   ),
-                if (_store.staged.isNotEmpty)
+                if (composing && _store.staged.isNotEmpty)
                   Padding(
                     padding: EdgeInsets.fromLTRB(TwSpace.of(3), 0, TwSpace.of(3), TwSpace.of(1)),
                     child: Align(
@@ -213,17 +218,50 @@ class _SupportPanelState extends State<SupportPanel> {
                       ),
                     ),
                   ),
-                _Composer(
-                  tone: tone,
-                  controller: _draft,
-                  focusNode: _box,
-                  sending: _store.sending,
-                  attaching: _store.attaching,
-                  canAttach: _store.canAttach,
-                  onAttach: _store.attach,
-                  onSend: _send,
-                  onChanged: () => setState(() {}),
-                ),
+                if (resolved)
+                  Container(
+                    padding: EdgeInsets.all(TwSpace.of(3)),
+                    decoration: BoxDecoration(
+                      color: tone.dark ? TwPalette.slate900 : TwPalette.slate50,
+                      border: Border(top: BorderSide(color: tone.border)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(children: [
+                          Icon(LucideIcons.circleCheck, size: 16, color: tone.dark ? TwPalette.emerald400 : TwPalette.emerald700),
+                          SizedBox(width: TwSpace.of(2)),
+                          Expanded(child: Semantics(liveRegion: true, child: Text(t.support_resolved, style: _text(TwText.sm, tone.heading)))),
+                        ]),
+                        SizedBox(height: TwSpace.of(2)),
+                        FilledButton(
+                          onPressed: _store.sending || _store.attaching ? null : () {
+                            setState(() => _answer = null);
+                            _store.startNew();
+                            _box.requestFocus();
+                          },
+                          child: Text(t.support_startNew),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_store.checkingOnOpen)
+                  Padding(
+                    padding: EdgeInsets.all(TwSpace.of(3)),
+                    child: CircularProgressIndicator(semanticsLabel: t.support_loading),
+                  )
+                else
+                  _Composer(
+                    tone: tone,
+                    controller: _draft,
+                    focusNode: _box,
+                    sending: _store.sending,
+                    attaching: _store.attaching,
+                    canAttach: _store.canAttach,
+                    onAttach: _store.attach,
+                    onSend: _send,
+                    onChanged: () => setState(() {}),
+                  ),
               ],
             ),
           ),
@@ -547,7 +585,7 @@ class _Composer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final canSend = !sending && controller.text.trim().isNotEmpty;
+    final canSend = !sending && !attaching && controller.text.trim().isNotEmpty;
     final spinner = SizedBox(
       width: 16,
       height: 16,
@@ -598,7 +636,7 @@ class _Composer extends StatelessWidget {
               width: 36,
               height: 36,
               child: IconButton(
-                onPressed: attaching ? null : onAttach,
+                onPressed: attaching || sending ? null : onAttach,
                 tooltip: t.support_attach,
                 padding: EdgeInsets.zero,
                 icon: attaching ? spinner : Icon(LucideIcons.paperclip, size: 16, color: TwPalette.slate500),
