@@ -18,12 +18,14 @@ class SupportStream {
   SupportStream({
     required this.connect,
     required this.onChange,
+    this.onHeartbeat,
     this.minBackoff = const Duration(seconds: 2),
     this.maxBackoff = const Duration(seconds: 30),
   });
 
   final Future<EventLines> Function() connect;
   final void Function() onChange;
+  final void Function()? onHeartbeat;
   final Duration minBackoff;
   final Duration maxBackoff;
 
@@ -103,9 +105,10 @@ class SupportStream {
           event = null;
         } else if (line.startsWith('event:')) {
           event = line.substring(6).trim();
+        } else if (line == ': keep-alive') {
+          onHeartbeat?.call();
         }
-        // `data:` is ignored on purpose (it names, it does not carry) and `:` lines are
-        // the server's keep-alive.
+        // The event data names a record; its current contents come from the API.
       },
       onError: (_) => _dropped(),
       onDone: _dropped,

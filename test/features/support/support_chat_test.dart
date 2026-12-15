@@ -321,7 +321,7 @@ void main() {
             expect(find.text(_t.support_reference('CHAT-7Q2')), findsOneWidget);
         });
 
-        for (final transition in ['live', 'reconnect', 'reopen', 'cold']) {
+        for (final transition in ['live', 'heartbeat', 'reconnect', 'reopen', 'cold']) {
             testWidgets('resolved chats are read-only on $transition and new messages get a new reference', (tester) async {
                 final api = _FakeApi(transcript: SupportTranscript(transition == 'cold' ? _resolved : _chat, [_reply]));
                 final store = _store(api)..setEnabled(true);
@@ -339,7 +339,11 @@ void main() {
                         store.close();
                         await store.open();
                     } else {
-                        api.streams.last.add(transition == 'live' ? 'event: support' : 'event: open');
+                        api.streams.last.add(switch (transition) {
+                            'live' => 'event: support',
+                            'heartbeat' => ': keep-alive',
+                            _ => 'event: open',
+                        });
                         api.streams.last.add('');
                     }
                     await tester.pumpAndSettle();

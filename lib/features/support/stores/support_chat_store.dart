@@ -41,7 +41,17 @@ class SupportChatStore extends ChangeNotifier {
     this.pickFile,
     this.openUrl,
   }) : _api = api ?? SupportApi() {
-    _stream = SupportStream(connect: _api.openStream, onChange: () => unawaited(refresh()));
+    _stream = SupportStream(
+      connect: _api.openStream,
+      onChange: () => unawaited(refresh()),
+      onHeartbeat: () {
+        // Older API instances omit resolution events. Their 25-second heartbeat also
+        // reconciles a missed notification while the customer is reading an active case.
+        if (panelOpen && conversation != null && !resolved && !checkingOnOpen && !_refreshing) {
+          unawaited(refresh());
+        }
+      },
+    );
   }
 
   final SupportApi _api;
