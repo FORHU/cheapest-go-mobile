@@ -53,7 +53,7 @@ class _LoginViewState extends State<LoginView> {
     return Scaffold(
       appBar: AppBar(
         title: brandName == 'AirangGo'
-            ? const AirangGoWordmark()
+            ? const AirangGoWordmark(scale: 1.5)
             : Text(t.auth_signIn_title),
         // The app opens in Korean. Without this, a reader who cannot find their way around
         // the sign-in form has no way out of it.
