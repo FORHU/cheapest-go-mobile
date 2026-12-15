@@ -52,7 +52,9 @@ class _LoginViewState extends State<LoginView> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.auth_signIn_title),
+        title: brandName == 'AirangGo'
+            ? const AirangGoWordmark()
+            : Text(t.auth_signIn_title),
         // The app opens in Korean. Without this, a reader who cannot find their way around
         // the sign-in form has no way out of it.
         actions: const [LanguageAction(), SizedBox(width: 4)],
@@ -70,10 +72,6 @@ class _LoginViewState extends State<LoginView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (brandName == 'AirangGo') ...[
-                        const Align(alignment: Alignment.centerLeft, child: AirangGoWordmark()),
-                        const SizedBox(height: 16),
-                      ],
                       AuthHeader(title: t.auth_welcomeBack, subtitle: t.auth_signInToContinue),
                       const SizedBox(height: 24),
                       if (authStore.errorMessage != null) ...[
