@@ -1,7 +1,7 @@
 // GENERATED — do not edit by hand.
 //
 // V2's semantic roles, as stated in :root and .dark.
-// Mirrored from FORHU/cheapestgo-app-v2 at fa6c4846e6d803d2dbacbb617f7802997bebedd7
+// Mirrored from FORHU/cheapestgo-app-v2 at afc1271d8d2ba200902476d7482b886895155cb8
 // Regenerate with: dart run tools/sync_design.dart
 // See docs/adr/0002-tokens-and-copy-are-generated-from-a-pinned-v2-commit.md
 

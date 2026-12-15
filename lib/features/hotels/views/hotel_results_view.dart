@@ -83,6 +83,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             _lastAdults == s.adults && _lastChildren == s.children) {
             return;
         }
+        if (_lastLoadedCode != _searchKey) _filters = _filters.copyWith(nearby: false);
         _lastLoadedCode = _searchKey;
         _lastCheckIn = s.checkIn;
         _lastCheckOut = s.checkOut;
@@ -111,6 +112,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 adults: s.adults,
                 children: s.children,
                 at: s.destination,
+                nearby: _filters.nearby,
                 // The answer arrives in phases and this is every phase after the first. The
                 // list itself lives in the catalogue, which `_all` reads straight through to,
                 // so there is nothing to carry here, only the fact that it changed.
@@ -183,6 +185,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             adults: s.adults,
             children: s.children,
             at:       s.destination,
+            nearby: _filters.nearby,
         ).catchError((_) => <Hotel>[]);
         if (!mounted) return;
 
@@ -242,12 +245,18 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             showDragHandle: false,
             builder: (_) => StayFiltersSheet(
                 filters: _filters,
+                offerNearby: widget.hotelId == null && tripSearchStore.destination?.canIncludeNearby == true,
                 priceFloor: _priceFloor,
                 priceCeiling: _priceCeiling,
                 matching: (f) => _apply(f).length,
             ),
         );
-        if (chosen != null && mounted) setState(() => _filters = chosen);
+        if (chosen == null || !mounted) return;
+        final areaChanged = chosen.nearby != _filters.nearby;
+        setState(() {
+            _filters = chosen;
+            if (areaChanged) _fetchIfNeeded(force: true);
+        });
     }
 
     /// A pin was pressed.
@@ -293,7 +302,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 final state = widget.hotelId == null ? widget.catalog.availability(_searchKey) : StayAvailability.complete;
                 final offline = widget.hotelId == null && widget.catalog.isOfflineData(_searchKey);
                 final partial = state == StayAvailability.partial;
-                final notice = offline ? t.mobile_hotels_savedPrices : partial ? t.mobile_hotels_partialAvailability : null;
+                final notice = offline ? t.mobile_hotels_savedPrices : partial ? t.search_v2_partialAvailability : null;
 
                 // A map of stays none of which has a place on it is not a map.
                 //
@@ -389,7 +398,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                         ' · ${t.property_bookingWidget_guests(s.adults)}',
                                     mapView: _mapView,
                                     showBack: widget.showBack,
-                                    filtersActive: _filters.narrowedWithin(_priceFloor, _priceCeiling),
+                                    filtersActive: _filters.nearby || _filters.narrowedWithin(_priceFloor, _priceCeiling),
                                     onBack: () => context.canPop() ? context.pop() : context.go('/'),
                                     onEditSearch: () => context.go('/'),
                                     onEditDates: () => context.go('/'),

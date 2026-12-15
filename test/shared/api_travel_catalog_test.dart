@@ -131,7 +131,7 @@ void main() {
     /// lat, lng and countryCode removed answers with Seoul Hotel TAO.
     ///
     /// So the assertion is about what leaves the handset, not what comes back.
-    Future<Map<String, dynamic>> bodySentFor(DestinationSuggestion at) async {
+    Future<Map<String, dynamic>> bodySentFor(DestinationSuggestion at, {bool nearby = false}) async {
       late Map<String, dynamic> sent;
       final mockHttp = HttpClientAdapter(
         client: streamingSearch((request) async {
@@ -148,7 +148,7 @@ void main() {
       );
       final prefs = await SharedPreferences.getInstance();
       final catalog = ApiTravelCatalog(client: mockHttp, prefs: prefs);
-      await catalog.fetchHotels('MNL', at: at);
+      await catalog.fetchHotels('MNL', at: at, nearby: nearby);
       return sent;
     }
 
@@ -172,6 +172,15 @@ void main() {
         expect(sent.containsKey('cityScope'), isFalse);
       });
     }
+
+    test('expands a city only on request and drops the city-only boundary', () async {
+      const city = DestinationSuggestion(id: 'Paris', kind: DestinationKind.city, name: 'Paris',
+          latitude: 48.86, longitude: 2.35, bbox: [2.2, 48.8, 2.5, 49.0]);
+      expect((await bodySentFor(city))['bbox'], isNotNull);
+      final expanded = await bodySentFor(city, nearby: true);
+      expect(expanded['cityScope'], 'nearby');
+      expect(expanded.containsKey('bbox'), isFalse);
+    });
 
     test('a chosen destination sends its own geography, not the airport still left behind', () async {
       final sent = await bodySentFor(const DestinationSuggestion(

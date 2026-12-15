@@ -556,6 +556,7 @@ abstract class TravelCatalog {
     int? adults,
     int children = 0,
     DestinationSuggestion? at,
+    bool nearby = false,
     /// Called each time more of the answer arrives, after the future has already resolved.
     ///
     /// The stays come in phases — the ones already held first, then the supplier's prices, then
@@ -611,6 +612,7 @@ class MockTravelCatalog implements TravelCatalog {
     int? adults,
     int children = 0,
     DestinationSuggestion? at,
+    bool nearby = false,
     /// Called each time more of the answer arrives, after the future has already resolved.
     ///
     /// The stays come in phases — the ones already held first, then the supplier's prices, then
@@ -800,6 +802,7 @@ class DefaultTravelCatalog implements TravelCatalog {
     int? adults,
     int children = 0,
     DestinationSuggestion? at,
+    bool nearby = false,
     /// Called each time more of the answer arrives, after the future has already resolved.
     ///
     /// The stays come in phases — the ones already held first, then the supplier's prices, then
@@ -815,6 +818,7 @@ class DefaultTravelCatalog implements TravelCatalog {
         adults: adults,
         children: children,
         at: at,
+        nearby: nearby,
         onUpdate: onUpdate,
       );
 

@@ -59,6 +59,9 @@ class DestinationSuggestion {
         _ => null,
     };
 
+    bool get canIncludeNearby => searchRung == 'city' && districtName == null &&
+        latitude != null && longitude != null;
+
     bool containsCoordinates(double lat, double lng) {
         final bounds = bbox;
         if (bounds == null) return true;

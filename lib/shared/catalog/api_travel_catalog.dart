@@ -167,6 +167,7 @@ class ApiTravelCatalog implements TravelCatalog {
     int? adults,
     int children = 0,
     DestinationSuggestion? at,
+    bool nearby = false,
     void Function()? onUpdate,
   }) async {
     final ap = airport(airportCode) ?? (at == null ? null : airports().first);
@@ -194,6 +195,7 @@ class ApiTravelCatalog implements TravelCatalog {
     final lat = at != null ? at.latitude : ap.latitude;
     final lng = at != null ? at.longitude : ap.longitude;
 
+    final expand = nearby && at?.canIncludeNearby == true;
     final body = {
       'destination': at?.name ?? ap.city,
       'checkIn': _formatDate(inDate),
@@ -207,11 +209,11 @@ class ApiTravelCatalog implements TravelCatalog {
       else if (at.countryCode.isNotEmpty) 'countryCode': at.countryCode,
       'rung': ?at?.searchRung,
       'placeId': ?at?.placeId,
-      'bbox': ?at?.bbox,
+      if (!expand) 'bbox': ?at?.bbox,
       'canonicalCity': ?at?.canonicalCity,
       'cityName': ?at?.canonicalCity,
       'districtName': ?at?.districtName,
-      if (at?.searchRung == 'city' && at?.districtName == null) 'cityScope': 'city',
+      if (at?.searchRung == 'city' && at?.districtName == null) 'cityScope': expand ? 'nearby' : 'city',
       'currency': 'PHP',
     };
 
@@ -339,7 +341,7 @@ class ApiTravelCatalog implements TravelCatalog {
       final merged = {...?raw[id], ...item};
       raw[id] = merged;
       final h = _parseHotelFromSearch(merged, ap, at: at);
-      if (at != null && h.latitude != null && h.longitude != null &&
+      if (body['bbox'] != null && at != null && h.latitude != null && h.longitude != null &&
           !at.containsCoordinates(h.latitude!, h.longitude!)) {
         live.remove(h.id);
         return;
@@ -370,11 +372,15 @@ class ApiTravelCatalog implements TravelCatalog {
     }
 
     Future<void> pump() async {
+      final elapsed = Stopwatch()..start();
       try {
         await for (final line in stream.lines.timeout(_supplierTimeout.timeout)) {
           if (_latestSearch[key] != request) {
             if (!answered.isCompleted) answered.complete(const []);
             return;
+          }
+          if (elapsed.elapsed >= _supplierTimeout.timeout) {
+            throw TimeoutException('Hotel search exceeded the supplier deadline.');
           }
           if (!line.startsWith('data: ')) continue;
           final event = jsonDecode(line.substring(6));
