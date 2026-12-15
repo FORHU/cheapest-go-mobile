@@ -50,12 +50,8 @@ class _HomeViewState extends State<HomeView> {
         // everything and docks the search on top of it, which is why the panel's own chrome is
         // dark glass rather than taking the page's colours. The photograph does not scroll —
         // the content moves over it, as a fixed backdrop does on the web.
-        // One render object, not a Stack of two layers. Behind the list, the backdrop left
-        // the previous tab's step trail and question on screen when the content above them
-        // changed height — the list painted over a layer nothing was repainting, so stale
-        // pixels stayed put. Painting the backdrop as this box's own decoration repaints it
-        // with the content every frame.
         return _Showcase(
+            face: _face,
             child: SafeArea(
                     bottom: false,
                     child: ListView(
@@ -108,48 +104,62 @@ class _HomeViewState extends State<HomeView> {
     }
 }
 
-/// The Stage's backdrop: its ground, the photograph over it, and a wash so the copy stays
-/// readable wherever the frame happens to be bright.
-///
-/// V2's Stays stage opens on dusk over a city. The ground beneath is what shows if the
-/// photograph will not load, and it is warm at the horizon so the frame reads as late
-/// afternoon rather than as a photo behind smoked glass.
+/// V2's search photographs cross-fade behind the stationary search controls.
 class _Showcase extends StatelessWidget {
-    const _Showcase({required this.child});
+    const _Showcase({required this.face, required this.child});
 
-    /// Painted over the backdrop, in the same render object, so the two repaint together.
+    final _Face face;
     final Widget child;
-
-    static const _ground = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF0B1222), Color(0xFF132A46), Color(0xFF2B3F52)],
-        stops: [0.0, 0.45, 1.0],
-    );
 
     @override
     Widget build(BuildContext context) {
-        return DecoratedBox(
-            decoration: const BoxDecoration(
-                gradient: _ground,
-                image: DecorationImage(
-                    image: AssetImage('assets/images/destinations/downtown-dusk.webp'),
-                    fit: BoxFit.cover,
-                    opacity: 0.55,
-                ),
+        final duration = MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero : const Duration(milliseconds: 700);
+        final ground = switch (face) {
+            _Face.stays => const LinearGradient(
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFF0B1222), Color(0xFF132A46), Color(0xFF2B3F52)],
+                stops: [0, 0.45, 1],
             ),
-            child: DecoratedBox(
-                // Darker at the foot, where the search sits, than at the head.
-                decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x40000000), Color(0xB3050A14)],
-                        stops: [0.0, 0.55],
+            _Face.flights => const LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Color(0xFF0A1A3A), Color(0xFF17457E), Color(0xFF4A8FC7)],
+                stops: [0, 0.55, 1],
+            ),
+            _Face.golf => const LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Color(0xFF0B1F17), Color(0xFF14532D), Color(0xFF3F7D4F)],
+                stops: [0, 0.55, 1],
+            ),
+        };
+        return AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeInOut,
+            decoration: BoxDecoration(gradient: ground),
+            child: Stack(fit: StackFit.expand, children: [
+                for (final (mode, photo, strength) in const [
+                    (_Face.stays, 'downtown-dusk', 0.85),
+                    (_Face.flights, 'airport-dusk', 0.95),
+                ])
+                    AnimatedOpacity(
+                        duration: duration,
+                        curve: Curves.easeInOut,
+                        opacity: face == mode ? strength : 0,
+                        child: Image.asset('assets/images/destinations/$photo.webp',
+                            fit: BoxFit.cover, excludeFromSemantics: true),
                     ),
+                DecoratedBox(
+                    decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x40000000), Color(0xB3050A14)],
+                            stops: [0.0, 0.55],
+                        ),
+                    ),
+                    child: child,
                 ),
-                child: child,
-            ),
+            ]),
         );
     }
 }

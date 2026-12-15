@@ -67,6 +67,45 @@ void main() {
         expect(tester.takeException(), isNull);
     });
 
+    double backdropOpacity(WidgetTester tester, String photo) {
+        final image = find.byWidgetPredicate((widget) => widget is Image &&
+            widget.excludeFromSemantics &&
+            widget.image == AssetImage('assets/images/destinations/$photo.webp'));
+        final fade = find.ancestor(of: image, matching: find.byType(FadeTransition));
+        return tester.widget<FadeTransition>(fade.first).opacity.value;
+    }
+
+    testWidgets('switching search tabs cross-fades the photos and restores Stays', (tester) async {
+        await pumpHome(tester);
+        expect(backdropOpacity(tester, 'downtown-dusk'), greaterThan(0));
+        expect(backdropOpacity(tester, 'airport-dusk'), 0);
+
+        await tester.tap(find.text('Flights'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(backdropOpacity(tester, 'airport-dusk'), greaterThan(0));
+        expect(backdropOpacity(tester, 'downtown-dusk'), greaterThan(0));
+        await tester.pumpAndSettle();
+        expect(backdropOpacity(tester, 'downtown-dusk'), 0);
+        expect(backdropOpacity(tester, 'airport-dusk'), greaterThan(0));
+
+        await tester.tap(find.text('Stays'));
+        await tester.pumpAndSettle();
+        expect(backdropOpacity(tester, 'downtown-dusk'), greaterThan(0));
+        expect(backdropOpacity(tester, 'airport-dusk'), 0);
+    });
+
+    testWidgets('reduced motion switches the photo immediately', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        await pumpHome(tester);
+        await tester.tap(find.text('Flights'));
+        await tester.pump();
+        expect(backdropOpacity(tester, 'downtown-dusk'), 0);
+        expect(backdropOpacity(tester, 'airport-dusk'), greaterThan(0));
+    });
+
     testWidgets('Flights opens on its trip-type cards', (tester) async {
         await pumpHome(tester);
 
