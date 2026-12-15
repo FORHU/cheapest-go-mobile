@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,7 +116,7 @@ void main() {
       await catalog.settled('MNL');
 
       // Verify SharedPreferences has cached the result
-      final cachedRaw = prefs.getString('cheapestgo_cache_hotels_MNL');
+      final cachedRaw = prefs.getKeys().where((key) => key.startsWith('cheapestgo_cache_hotels_')).map(prefs.getString).firstOrNull;
       expect(cachedRaw, isNotNull);
       expect(cachedRaw, contains('Grand Hyatt Manila Live'));
     });
@@ -130,7 +131,7 @@ void main() {
     /// lat, lng and countryCode removed answers with Seoul Hotel TAO.
     ///
     /// So the assertion is about what leaves the handset, not what comes back.
-    Future<Map<String, dynamic>> bodySentFor(DestinationSuggestion at) async {
+    Future<Map<String, dynamic>> bodySentFor(DestinationSuggestion at, {bool nearby = false}) async {
       late Map<String, dynamic> sent;
       final mockHttp = HttpClientAdapter(
         client: streamingSearch((request) async {
@@ -147,9 +148,39 @@ void main() {
       );
       final prefs = await SharedPreferences.getInstance();
       final catalog = ApiTravelCatalog(client: mockHttp, prefs: prefs);
-      await catalog.fetchHotels('MNL', at: at);
+      await catalog.fetchHotels('MNL', at: at, nearby: nearby);
       return sent;
     }
+
+    for (final (level, name, code, parent) in [
+      ('country', 'Cyprus', 'CY', null),
+      ('province', 'Cebu', 'PH', null),
+      ('district', 'Gangnam', 'KR', 'Seoul'),
+      ('barangay', 'Poblacion', 'PH', 'Makati'),
+    ]) {
+      test('preserves the selected $level in the stream request', () async {
+        final sent = await bodySentFor(DestinationSuggestion(id: 'place', placeId: 'place',
+            name: name, kind: level == 'country' ? DestinationKind.country : DestinationKind.city,
+            countryCode: code, rung: level, canonicalCity: parent, districtName: parent == null ? null : name,
+            bbox: const [1, 2, 3, 4]));
+        expect(sent, containsPair('rung', level));
+        expect(sent['destination'], name);
+        expect(sent['placeId'], 'place');
+        expect(sent['bbox'], [1, 2, 3, 4]);
+        expect(sent['canonicalCity'], parent);
+        expect(sent['countryCode'], code);
+        expect(sent.containsKey('cityScope'), isFalse);
+      });
+    }
+
+    test('expands a city only on request and drops the city-only boundary', () async {
+      const city = DestinationSuggestion(id: 'Paris', kind: DestinationKind.city, name: 'Paris',
+          latitude: 48.86, longitude: 2.35, bbox: [2.2, 48.8, 2.5, 49.0]);
+      expect((await bodySentFor(city))['bbox'], isNotNull);
+      final expanded = await bodySentFor(city, nearby: true);
+      expect(expanded['cityScope'], 'nearby');
+      expect(expanded.containsKey('bbox'), isFalse);
+    });
 
     test('a chosen destination sends its own geography, not the airport still left behind', () async {
       final sent = await bodySentFor(const DestinationSuggestion(
@@ -161,6 +192,7 @@ void main() {
         longitude: 126.9780,
       ));
 
+      expect(sent['cityScope'], 'city');
       expect(sent['destination'], 'Seoul');
       expect(sent['countryCode'], 'KR');
       expect(sent['lat'], closeTo(37.5665, 0.0001));
@@ -430,35 +462,17 @@ void main() {
         }),
       );
 
-      final cachedHotel = Hotel(
-        id: 'h-cached-01',
-        airportCode: 'CEB',
-        name: 'Crimson Resort & Spa Mactan (Cached)',
-        area: 'Lapu-Lapu City',
-        distanceKm: 4.5,
-        distanceFrom: 'Terminal 2',
-        score: 9.0,
-        reviews: 210,
-        tags: const ['Free airport shuttle', 'Private Beach'],
-        rooms: const [
-          Room(
-            id: 'room-cached-01',
-            name: 'Deluxe Villa',
-            meta: 'Breakfast included',
-            nightlyRate: 9800,
-            cancellation: 'Free cancellation',
-          ),
-        ],
-      );
-
-      final initialPrefs = {
-        'cheapestgo_cache_hotels_CEB': jsonEncode([cachedHotel.toJson()]),
-      };
-      SharedPreferences.setMockInitialValues(initialPrefs);
+      SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
-
+      final online = ApiTravelCatalog(prefs: prefs, client: HttpClientAdapter(
+        client: streamingSearch((_) async => http_pkg.Response(jsonEncode({
+          'data': [{'hotelId': 'h-cached-01', 'name': 'Crimson Resort & Spa Mactan (Cached)', 'price': 9800}],
+        }), 200)),
+      ));
+      await online.fetchHotels('CEB');
+      await online.settled('CEB');
       final catalog = ApiTravelCatalog(client: failingHttp, prefs: prefs);
-
+      await expectLater(catalog.fetchHotels('CEB', adults: 3), throwsStateError);
       final hotels = await catalog.fetchHotels('CEB');
       expect(hotels, hasLength(1));
       expect(hotels.first.name, 'Crimson Resort & Spa Mactan (Cached)');
@@ -854,8 +868,46 @@ void _partialSuite() {
       await catalog.settled('MNL');
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('cheapestgo_cache_hotels_MNL'), isNull,
+      expect(prefs.getKeys().where((key) => key.startsWith('cheapestgo_cache_hotels_')).map(prefs.getString).firstOrNull, isNull,
           reason: 'a half-collected city must not become the saved snapshot of all of it');
+    });
+
+    test('availability finishes while photo enrichment is still open', () async {
+      SharedPreferences.setMockInitialValues({});
+      final wire = StreamController<List<int>>();
+      final catalog = ApiTravelCatalog(client: HttpClientAdapter(client: MockClient.streaming(
+          (_, _) async => http_pkg.StreamedResponse(wire.stream, 200))));
+      final ready = Completer<void>();
+      final search = catalog.fetchHotels('MNL', onUpdate: () {
+        if (!ready.isCompleted && catalog.availability('MNL') == StayAvailability.complete) ready.complete();
+      });
+      wire.add(utf8.encode(frames([{'type': 'hotels', 'data': [
+        {'id': 'unpriced', 'name': 'Catalog only'}, stay('live', 'Available'),
+      ]}])));
+      final initial = await search;
+      expect(initial.first.id, 'live');
+      expect(initial.last.priceKnown, isFalse);
+      wire.add(utf8.encode(frames([{'type': 'done', 'collecting': true, 'contentPending': true}])));
+      await ready.future.timeout(const Duration(seconds: 3));
+      expect(catalog.hotelsNear('MNL').map((hotel) => hotel.id), ['live']);
+      wire.add(utf8.encode(frames([{'type': 'content', 'data': {
+        'live': {'images': ['https://example.com/live.jpg']}, 'unpriced': {'name': 'Stale'},
+      }}])));
+      await wire.close();
+      await catalog.settled('MNL');
+      expect(catalog.hotelsNear('MNL').single.images.single, endsWith('live.jpg'));
+    });
+
+    test('premature close keeps confirmed rates and never caches a complete search', () async {
+      SharedPreferences.setMockInitialValues({});
+      final catalog = catalogServing(frames([
+        {'type': 'hotels', 'data': [stay('h1', 'Priced'), {'id': 'h2'}]},
+      ]));
+      await catalog.fetchHotels('MNL');
+      await catalog.settled('MNL');
+      expect(catalog.availability('MNL'), StayAvailability.partial);
+      expect(catalog.hotelsNear('MNL').map((h) => h.id), ['h1']);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
     });
 
     test('a whole answer is kept offline', () async {
@@ -869,7 +921,7 @@ void _partialSuite() {
       await catalog.settled('MNL');
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('cheapestgo_cache_hotels_MNL'), contains('First Round Inn'));
+      expect(prefs.getKeys().where((key) => key.startsWith('cheapestgo_cache_hotels_')).map(prefs.getString).firstOrNull, contains('First Round Inn'));
     });
   });
 }

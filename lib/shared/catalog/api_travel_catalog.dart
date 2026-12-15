@@ -54,6 +54,11 @@ class ApiTravelCatalog implements TravelCatalog {
   final MockTravelCatalog _mock;
 
   final Map<String, List<Hotel>> _hotelsByAirport = {};
+  final Map<String, StayAvailability> _availability = {};
+  final Map<String, Object> _latestSearch = {};
+
+  @override
+  StayAvailability availability(String key) => _availability[key] ?? StayAvailability.complete;
 
   /// Verified reviews, by hotel code, as the last property fetch returned them.
   final Map<String, List<Review>> _reviewsById = {};
@@ -162,9 +167,10 @@ class ApiTravelCatalog implements TravelCatalog {
     int? adults,
     int children = 0,
     DestinationSuggestion? at,
+    bool nearby = false,
     void Function()? onUpdate,
   }) async {
-    final ap = airport(airportCode);
+    final ap = airport(airportCode) ?? (at == null ? null : airports().first);
     if (ap == null) return const [];
 
     // What was searched, and where results are filed. A destination is its own bucket: two
@@ -189,6 +195,7 @@ class ApiTravelCatalog implements TravelCatalog {
     final lat = at != null ? at.latitude : ap.latitude;
     final lng = at != null ? at.longitude : ap.longitude;
 
+    final expand = nearby && at?.canIncludeNearby == true;
     final body = {
       'destination': at?.name ?? ap.city,
       'checkIn': _formatDate(inDate),
@@ -198,12 +205,27 @@ class ApiTravelCatalog implements TravelCatalog {
       'rooms': 1,
       'lat': ?lat,
       'lng': ?lng,
-      'countryCode': at?.countryCode ?? _countryCode(ap.country),
+      if (at == null) 'countryCode': _countryCode(ap.country)
+      else if (at.countryCode.isNotEmpty) 'countryCode': at.countryCode,
+      'rung': ?at?.searchRung,
+      'placeId': ?at?.placeId,
+      if (!expand) 'bbox': ?at?.bbox,
+      'canonicalCity': ?at?.canonicalCity,
+      'cityName': ?at?.canonicalCity,
+      'districtName': ?at?.districtName,
+      if (at?.searchRung == 'city' && at?.districtName == null) 'cityScope': expand ? 'nearby' : 'city',
       'currency': 'PHP',
     };
 
+    final snapshot = jsonEncode(body);
+    final request = Object();
+    _latestSearch[key] = request;
+    _hotelsByAirport.remove(key);
+    _offlineKeys.remove(key);
+    _availability[key] = StayAvailability.checking;
     try {
-      return await _streamSearch(key: key, body: body, ap: ap, onUpdate: onUpdate);
+      return await _streamSearch(key: key, snapshot: snapshot, request: request, at: at,
+          body: body, ap: ap, onUpdate: onUpdate);
     } catch (_) {
       // Could not ask at all. Stays saved from an earlier answer to *this same search* are the
       // one honest substitute, and they are marked offline so the screen can say they are not
@@ -212,10 +234,14 @@ class ApiTravelCatalog implements TravelCatalog {
 
     // Attempt loading from SharedPreferences
     final prefs = await _getPrefs();
+    if (_latestSearch[key] != request) return const [];
+    _availability[key] = StayAvailability.partial;
     final cachedJson = prefs.getString('cheapestgo_cache_hotels_$key');
     if (cachedJson != null && cachedJson.isNotEmpty) {
       try {
-        final decoded = jsonDecode(cachedJson) as List;
+        final saved = jsonDecode(cachedJson);
+        if (saved is! Map || saved['query'] != snapshot) throw const FormatException('Different search');
+        final decoded = saved['hotels'] as List;
         final cachedHotels = decoded
             .map((e) => Hotel.fromJson(e as Map<String, dynamic>))
             .toList();
@@ -259,6 +285,9 @@ class ApiTravelCatalog implements TravelCatalog {
   /// removed, which is why saying so matters: 946 of 954 above were never bookable.
   Future<List<Hotel>> _streamSearch({
     required String key,
+    required String snapshot,
+    required Object request,
+    required DestinationSuggestion? at,
     required Map<String, Object?> body,
     required Airport ap,
     void Function()? onUpdate,
@@ -283,6 +312,9 @@ class ApiTravelCatalog implements TravelCatalog {
     /// between the socket and [live] — which is a failure, and must not be drawn as though the
     /// city were empty.
     var serverTotal = 0;
+    var sawDone = false;
+    var incomplete = false;
+    var contentOnly = false;
 
     final raw = <String, Map<String, dynamic>>{};
     final live = <String, Hotel>{};
@@ -290,7 +322,11 @@ class ApiTravelCatalog implements TravelCatalog {
 
     List<Hotel> publish() {
       final list = live.values.toList()
-        ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+        ..sort((a, b) {
+          if (a.priceKnown != b.priceKnown) return a.priceKnown ? -1 : 1;
+          return a.distanceKm.compareTo(b.distanceKm);
+        });
+      if (_latestSearch[key] != request) return list;
       _hotelsByAirport[key] = list;
       _offlineKeys.remove(key);
       // Before the future resolves, resolving it *is* the notification; after, this is the only
@@ -304,20 +340,48 @@ class ApiTravelCatalog implements TravelCatalog {
       if (id == null || id.isEmpty) return;
       final merged = {...?raw[id], ...item};
       raw[id] = merged;
-      final h = _parseHotelFromSearch(merged, ap);
+      final h = _parseHotelFromSearch(merged, ap, at: at);
+      if (body['bbox'] != null && at != null && h.latitude != null && h.longitude != null &&
+          !at.containsCoordinates(h.latitude!, h.longitude!)) {
+        live.remove(h.id);
+        return;
+      }
       live[h.id] = h;
-      _hotelById[h.id] = h;
+      if (_latestSearch[key] == request) _hotelById[h.id] = h;
     }
 
-    void absorbList(Object? data) {
+    void absorbList(Object? data, {bool catalogOnly = false}) {
       for (final item in (data as List? ?? const [])) {
-        if (item is Map<String, dynamic>) absorb(item);
+        if (item is! Map<String, dynamic>) continue;
+        if (catalogOnly) {
+          // Catalogue rows describe a property. Only supplier frames confirm a rate for these dates.
+          final metadata = Map<String, dynamic>.of(item)..remove('price')..remove('roomTypes');
+          absorb(metadata);
+        } else {
+          absorb(item);
+        }
       }
     }
 
+    List<Hotel> finish({required bool partial}) {
+      live.removeWhere((_, hotel) => !hotel.priceKnown);
+      if (_latestSearch[key] == request) {
+        _availability[key] = partial ? StayAvailability.partial : StayAvailability.complete;
+      }
+      return publish();
+    }
+
     Future<void> pump() async {
+      final elapsed = Stopwatch()..start();
       try {
-        await for (final line in stream.lines) {
+        await for (final line in stream.lines.timeout(_supplierTimeout.timeout)) {
+          if (_latestSearch[key] != request) {
+            if (!answered.isCompleted) answered.complete(const []);
+            return;
+          }
+          if (elapsed.elapsed >= _supplierTimeout.timeout) {
+            throw TimeoutException('Hotel search exceeded the supplier deadline.');
+          }
           if (!line.startsWith('data: ')) continue;
           final event = jsonDecode(line.substring(6));
           if (event is! Map<String, dynamic>) continue;
@@ -327,7 +391,7 @@ class ApiTravelCatalog implements TravelCatalog {
             // not already hold.
             case 'hotels':
             case 'instant':
-              absorbList(event['data']);
+              absorbList(event['data'], catalogOnly: event['source'] == 'catalog');
               final list = publish();
               // Only a batch with something in it settles the search. An empty one resolved
               // the future while the supplier phases were still to come, and the screen drew
@@ -338,7 +402,8 @@ class ApiTravelCatalog implements TravelCatalog {
             // What the supplier charges, for stays already on screen without a price.
             case 'prices':
               absorbList(event['data']);
-              publish();
+              final priced = publish();
+              if (priced.isNotEmpty && !answered.isCompleted) answered.complete(priced);
 
             // The supplier had nothing for these dates.
             case 'remove':
@@ -355,7 +420,9 @@ class ApiTravelCatalog implements TravelCatalog {
               if (patches is Map<String, dynamic>) {
                 for (final entry in patches.entries) {
                   final patch = entry.value;
-                  if (patch is Map<String, dynamic>) absorb({'id': entry.key, ...patch});
+                  if (live.containsKey(entry.key) && patch is Map<String, dynamic>) {
+                    absorb({'id': entry.key, ...patch});
+                  }
                 }
               }
               publish();
@@ -363,48 +430,41 @@ class ApiTravelCatalog implements TravelCatalog {
             // Off sale, which is a different answer from a city with nothing in it. Returned as
             // the empty list it is; `staysUnderMaintenance` is what the screen reads for the why.
             case 'maintenance':
-              if (!answered.isCompleted) answered.complete(publish());
+              final list = finish(partial: false);
+              if (!answered.isCompleted) answered.complete(list);
               return;
 
             case 'error':
-              if (!answered.isCompleted) {
-                answered.completeError(
-                    StateError(event['message']?.toString() ?? 'Hotel search failed.'));
-              }
-              return;
+              throw StateError(event['message']?.toString() ?? 'Hotel search failed.');
 
-            // `done` is emitted BEFORE the collecting pass, not after it: it is what stops the
-            // spinner, and a traveller has a usable answer the moment the first supplier pass
-            // lands. `collecting: true` says the stream stays open and the rest is still coming,
-            // so this is not the end — returning here would have thrown away every stay the
-            // first pass missed, which on a truncated city is most of them.
             case 'done':
+              sawDone = true;
+              incomplete = event['incomplete'] == true || event['tgxFailed'] == true ||
+                  event['tgxUnanswered'] == true;
+              contentOnly = event['contentPending'] == true;
               serverTotal = _asInt(event['totalCount']) ?? serverTotal;
-              final list = publish();
-              if (event['collecting'] == true) {
-                if (list.isNotEmpty && !answered.isCompleted) answered.complete(list);
+              if (event['collecting'] == true && !contentOnly) {
+                // Legacy streams send the remaining rates and then close without another done.
+                if (live.isNotEmpty && !answered.isCompleted) answered.complete(publish());
                 break;
               }
-              _settle(answered, list, serverTotal, key);
-              await _saveOffline(key, list);
-              return;
+              final list = finish(partial: incomplete);
+              if (incomplete && list.isEmpty) throw StateError('No supplier rates received.');
+              _settle(answered, list, at?.bbox == null ? serverTotal : 0, key);
+              if (!incomplete) await _saveOffline(key, snapshot, list);
+              if (!contentOnly) return;
           }
         }
 
-        // The server closed the stream. After a collecting pass that is the whole answer, so it
-        // is worth saving; a dropped connection throws instead and is caught below, which is how
-        // a half-collected city avoids becoming the saved snapshot of a whole one.
-        final whole = publish();
-        _settle(answered, whole, serverTotal, key);
-        await _saveOffline(key, whole);
+        if (!sawDone) throw StateError('Hotel availability stream ended before completion.');
+        if (!contentOnly) {
+          final whole = finish(partial: incomplete);
+          if (incomplete && whole.isEmpty) throw StateError('No supplier rates received.');
+          _settle(answered, whole, at?.bbox == null ? serverTotal : 0, key);
+          if (!incomplete) await _saveOffline(key, snapshot, whole);
+        }
       } catch (err) {
-        // Said out loud. This used to end here in silence: `completeError` and nothing else, so
-        // a search that broke looked exactly like a city with no hotels, on the screen and in
-        // the logs alike. One line is what turns that into a five-minute diagnosis.
-        debugPrint('[stays] search "$key" failed: $err');
-        // Before the first batch this is a failed search, and `fetchHotels` falls back to what
-        // was saved. After it, the stays on screen are real and a dropped connection must not
-        // replace them with an offline snapshot.
+        if (!contentOnly) finish(partial: true);
         if (!answered.isCompleted) answered.completeError(err);
       } finally {
         stream.close();
@@ -455,13 +515,16 @@ class ApiTravelCatalog implements TravelCatalog {
   /// Only a complete one. An empty answer would serve "nothing here" back after the supplier
   /// recovers, and a half-collected one would become the city's saved snapshot with nothing to
   /// say it was a third of it.
-  Future<void> _saveOffline(String key, List<Hotel> list) async {
-    if (list.isEmpty) return;
+  Future<void> _saveOffline(String key, String snapshot, List<Hotel> list) async {
     try {
       final prefs = await _getPrefs();
+      if (list.isEmpty) {
+        await prefs.remove('cheapestgo_cache_hotels_$key');
+        return;
+      }
       await prefs.setString(
         'cheapestgo_cache_hotels_$key',
-        jsonEncode(list.map((h) => h.toJson()).toList()),
+        jsonEncode({'query': snapshot, 'hotels': list.map((h) => h.toJson()).toList()}),
       );
     } catch (_) {
       // Saving for later is a convenience; failing to is not this search's problem.
@@ -723,10 +786,10 @@ class ApiTravelCatalog implements TravelCatalog {
     return (latitude, longitude);
   }
 
-  Hotel _parseHotelFromSearch(Map<String, dynamic> item, Airport airport) {
+  Hotel _parseHotelFromSearch(Map<String, dynamic> item, Airport airport, {DestinationSuggestion? at}) {
     final hId = item['hotelId']?.toString() ?? item['id']?.toString() ?? 'hotel_${item.hashCode}';
     final name = item['name']?.toString() ?? 'Hotel';
-    final city = item['city']?.toString() ?? item['address']?.toString() ?? airport.city;
+    final city = item['city']?.toString() ?? item['address']?.toString() ?? at?.name ?? airport.city;
     final nested = item['coordinates'] as Map<String, dynamic>?;
     final (lat, lng) = switch (_coordinates(item['lat'], item['lng'])) {
       (final double a, final double b) => (a, b),
@@ -735,7 +798,8 @@ class ApiTravelCatalog implements TravelCatalog {
 
     double distance = (item['distanceKm'] as num?)?.toDouble() ?? 2.5;
     if (lat != null && lng != null) {
-      distance = MockTravelCatalog.distanceKm((airport.latitude, airport.longitude), (lat, lng));
+      distance = MockTravelCatalog.distanceKm(
+            (at?.latitude ?? airport.latitude, at?.longitude ?? airport.longitude), (lat, lng));
     }
 
     final score = (item['reviewRating'] as num?)?.toDouble() ??
@@ -758,7 +822,7 @@ class ApiTravelCatalog implements TravelCatalog {
       tags.add(refundableTag);
     }
 
-    final price = (item['price'] as num?)?.round() ?? 3500;
+    final price = (item['price'] as num?)?.round() ?? 0;
     // How many nights the room prices below cover. Stated on the hotel, so it has to be read
     // here and handed down rather than looked for on each room (#74).
     final nights = (item['nights'] as num?)?.toInt() ?? 1;

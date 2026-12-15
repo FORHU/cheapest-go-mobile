@@ -177,7 +177,8 @@ void main() {
             'success': true,
             'data': [
                 {'type': 'country', 'rung': 'country', 'title': 'Japan', 'id': 'JP'},
-                {'type': 'city', 'rung': 'district', 'title': 'Gangnam', 'id': 'd1'},
+                {'type': 'city', 'rung': 'district', 'title': 'Gangnam', 'id': 'd1',
+                     'bbox': [127, 37.4, 127.2, 37.6], 'canonicalCity': 'Seoul', 'districtName': 'Gangnam'},
             ],
         }));
 
@@ -185,6 +186,11 @@ void main() {
 
         expect(found[0].kind, DestinationKind.country);
         expect(found[1].kind, DestinationKind.city);
+        expect(found[1].placeId, 'd1');
+        expect(found[1].canonicalCity, 'Seoul');
+        expect(found[1].districtName, 'Gangnam');
+        expect(found[1].containsCoordinates(37.5, 127.1), isTrue);
+        expect(found[1].containsCoordinates(37.45, 126.7), isFalse);
     });
 
     test('a genuine miss is still an empty list, and distinguishable from a failure', () async {

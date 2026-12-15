@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cheapest_go_mobile/shared/search/recent_destinations.dart';
+import 'package:cheapest_go_mobile/shared/search/destinations_api.dart';
 
 /// Where this person was looking last time.
 ///
@@ -64,6 +65,17 @@ void main() {
         SharedPreferences.setMockInitialValues({'recent_destinations': '{"not":"a list"}'});
 
         expect(await RecentDestinations().read(), isEmpty);
+    });
+
+    test('keeps the area when a recent district is picked again after restarting', () async {
+        final store = RecentDestinations();
+        await store.rememberPlace(const DestinationSuggestion(id: 'ph-d', placeId: 'ph-d',
+            kind: DestinationKind.city, name: 'Poblacion', rung: 'barangay',
+            countryCode: 'PH', canonicalCity: 'Makati', bbox: [121, 14.5, 121.1, 14.6]));
+        final saved = (await RecentDestinations().readPlaces()).single;
+        expect(saved.searchRung, 'barangay');
+        expect(saved.canonicalCity, 'Makati');
+        expect(saved.bbox, [121, 14.5, 121.1, 14.6]);
     });
 
     test('clears', () async {

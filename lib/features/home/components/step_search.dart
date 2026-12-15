@@ -118,8 +118,8 @@ class _StepSearchState extends State<StepSearch>
   String _optionsQuery = '';
 
   /// Offered on the "where" step while the field is empty. See [_loadQuickPicks].
-  List<String> _recent = const [];
-  List<String> _trending = const [];
+  List<DestinationSuggestion> _recent = const [];
+  List<DestinationSuggestion> _trending = const [];
 
   /// Theirs first, then everyone else's, and nowhere twice.
   ///
@@ -128,7 +128,7 @@ class _StepSearchState extends State<StepSearch>
   List<String> get _quickPicks {
     final seen = <String>{for (final p in _picks) p.city.toLowerCase()};
     final out = <String>[];
-    for (final city in [..._recent, ..._trending]) {
+    for (final city in [..._recent, ..._trending].map((d) => d.name)) {
       final name = city.trim();
       if (name.isEmpty || !seen.add(name.toLowerCase())) continue;
       out.add(name);
@@ -170,12 +170,12 @@ class _StepSearchState extends State<StepSearch>
   /// what it always showed. Fetched once on arrival rather than per keystroke — this is the
   /// answer to "I don't know where yet", and it does not change while somebody decides.
   Future<void> _loadQuickPicks() async {
-    final remembered = await recentDestinations.read();
+    final remembered = await recentDestinations.readPlaces();
     if (mounted && remembered.isNotEmpty) setState(() => _recent = remembered);
 
     final popular = await destinationsApi.trending();
     if (mounted && popular.isNotEmpty) {
-      setState(() => _trending = popular.map((d) => d.name).toList());
+      setState(() => _trending = popular);
     }
   }
 
@@ -416,7 +416,7 @@ class _StepSearchState extends State<StepSearch>
   /// the destinations endpoint answering a second time, and when it did not, the tile just
   /// tapped came back as "No places match Seoul".
   void _pickCity(String city) => _pick(
-        DestinationSuggestion(
+        [..._recent, ..._trending].where((d) => d.name == city).firstOrNull ?? DestinationSuggestion(
           id: city,
           kind: DestinationKind.city,
           name: city,
@@ -431,9 +431,9 @@ class _StepSearchState extends State<StepSearch>
 
     // Only a stay, and only a place: an airport is picked on the way to somewhere, and a
     // property is not a destination to offer back as a chip that would search for its name.
-    if (_step == _StepId.where && option.kind == DestinationKind.city) {
+    if (_step == _StepId.where && (option.kind == DestinationKind.city || option.kind == DestinationKind.country)) {
       // Not awaited — writing it down must not sit between the tap and the next step.
-      recentDestinations.remember(option.name).then((saved) {
+      recentDestinations.rememberPlace(option).then((saved) {
         if (mounted) setState(() => _recent = saved);
       });
     }
@@ -784,7 +784,7 @@ class _StepSearchState extends State<StepSearch>
                     GlassPill(
                       dense: true,
                       label: city,
-                      icon: _recent.any((r) => r.toLowerCase() == city.toLowerCase())
+                      icon: _recent.any((r) => r.name.toLowerCase() == city.toLowerCase())
                           ? Icons.history
                           : Icons.trending_up,
                       // Set outright, never looked up — the same reasoning as the tiles
