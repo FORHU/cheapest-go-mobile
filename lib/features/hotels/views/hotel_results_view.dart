@@ -90,20 +90,17 @@ class _HotelResultsViewState extends State<HotelResultsView> {
         _lastAdults = s.adults;
         _lastChildren = s.children;
 
+        _loading = true;
+        _failed = false;
+        _selectedId = null;
+        _card.show(null);
         final id = widget.hotelId;
         if (id != null) {
-            _loading = true;
-            _failed = false;
             _namedHotel = null;
-            _selectedId = null;
-            _card.show(null);
             _loadNamedHotel(id, ++_request);
             return;
         }
         final request = ++_request;
-        _loading = true;
-        _failed = false;
-        _selectedId = null;
         widget.catalog
             .fetchHotels(
                 s.airportCode,
@@ -114,7 +111,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 at: s.destination,
                 nearby: _filters.nearby,
                 // The answer arrives in phases and this is every phase after the first. The
-                // list itself lives in the catalogue, which `_all` reads straight through to,
+                // list itself lives in the catalogue, which `_pricedStays` reads straight through to,
                 // so there is nothing to carry here, only the fact that it changed.
                 onUpdate: () { if (mounted && request == _request) setState(() {}); },
             )
@@ -177,7 +174,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
         await Future<void>.delayed(due);
         if (!mounted) return;
 
-        final before = _all.length;
+        final before = _pricedStays.length;
         await widget.catalog.fetchHotels(
             s.airportCode,
             checkIn:  s.checkIn,
@@ -189,9 +186,9 @@ class _HotelResultsViewState extends State<HotelResultsView> {
         ).catchError((_) => <Hotel>[]);
         if (!mounted) return;
 
-        // Rebuilt from the catalogue, as the first answer was — `_all` reads through to it.
+        // Rebuilt from the catalogue, as the first answer was — `_pricedStays` reads through to it.
         setState(() {});
-        debugPrint('[stays] completion collected: $before -> ${_all.length}');
+        debugPrint('[stays] completion collected: $before -> ${_pricedStays.length}');
     }
 
     /// Which search these results belong to: the destination a person chose, or the airport
@@ -199,20 +196,22 @@ class _HotelResultsViewState extends State<HotelResultsView> {
     /// airport would answer Seoul with Manila.
     String get _searchKey => widget.hotelId ?? tripSearchStore.destination?.id ?? tripSearchStore.airportCode;
 
-    List<Hotel> get _all {
-        if (widget.hotelId == null) return widget.catalog.hotelsNear(_searchKey);
+    /// The catalog also holds properties still awaiting a supplier rate. Only priced
+    /// stays belong in the results, including pins, counts and the price filter.
+    Iterable<Hotel> get _pricedStays {
+        if (widget.hotelId == null) return widget.catalog.hotelsNear(_searchKey).where((h) => h.priceKnown);
         final hotel = _namedHotel;
         return hotel != null && hotel.priceKnown && !hotel.maintenance && !_failed ? [hotel] : [];
     }
 
     double get _priceFloor =>
-        _all.isEmpty ? 0 : _all.map((h) => h.fromRate.toDouble()).reduce((a, b) => a < b ? a : b);
+        _pricedStays.isEmpty ? 0 : _pricedStays.map((h) => h.fromRate.toDouble()).reduce((a, b) => a < b ? a : b);
 
     double get _priceCeiling =>
-        _all.isEmpty ? 0 : _all.map((h) => h.fromRate.toDouble()).reduce((a, b) => a > b ? a : b);
+        _pricedStays.isEmpty ? 0 : _pricedStays.map((h) => h.fromRate.toDouble()).reduce((a, b) => a > b ? a : b);
 
     List<Hotel> _apply(StayFilters f) {
-        final list = _all.where((h) {
+        final list = _pricedStays.where((h) {
             // The catalog scores stays out of ten and V2 filters by stars out of five, so a
             // score is halved to be compared — not rounded first, or a 7.9 would miss four
             // stars by a tenth it was never measured to.
@@ -300,6 +299,8 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 final shown = _apply(_filters);
                 final currency = uiSettingsStore.displayCurrency;
                 final state = widget.hotelId == null ? widget.catalog.availability(_searchKey) : StayAvailability.complete;
+                final waitingForPrices = _loading ||
+                    (!_failed && shown.isEmpty && state == StayAvailability.checking);
                 final offline = widget.hotelId == null && widget.catalog.isOfflineData(_searchKey);
                 final partial = state == StayAvailability.partial;
                 final notice = offline ? t.mobile_hotels_savedPrices : partial ? t.search_v2_partialAvailability : null;
@@ -318,10 +319,10 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 // cards that have not arrived, teaches nothing. See #62 and ADR-0006.
                 return TipScope(
                     tip: tipFor(t, TipAnchors.hotelResult),
-                    ready: !_loading && shown.isNotEmpty,
+                    ready: !waitingForPrices && shown.isNotEmpty,
                     child: Stack(
                     children: [
-                        Positioned.fill(
+                        if (!waitingForPrices && shown.isNotEmpty) Positioned.fill(
                             child: mappable
                                 ? StayMap(
                                     hotels: shown,
@@ -344,7 +345,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
 
                         // Looking, or asked and not told. Over everything, as V2 covers the
                         // results surface rather than tucking a spinner into a corner.
-                        if (_loading || (state == StayAvailability.checking && _all.isEmpty))
+                        if (waitingForPrices)
                             Positioned.fill(
                                 child: StayStatus(
                                     busy: true,
@@ -360,7 +361,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                         // when nobody ever asked it.
                         else if (_namedHotel?.maintenance == true)
                             Positioned.fill(child: StayStatus(title: t.hotels_maintenance_title, lines: const []))
-                        else if (_failed || (partial && _all.isEmpty))
+                        else if (_failed || (partial && _pricedStays.isEmpty))
                             Positioned.fill(
                                 child: StayStatus(
                                     title: t.errors_generic,
@@ -374,7 +375,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                 child: StayStatus(
                                     title: t.search_v2_noAccommodations,
                                     lines: [
-                                        if (widget.hotelId != null && _all.isEmpty) t.property_rooms_noRooms
+                                        if (widget.hotelId != null && _pricedStays.isEmpty) t.property_rooms_noRooms
                                         else t.mobile_hotels_noneFoundIn(widget.hotelName ?? s.destinationLabel),
                                         if (_filters.narrowedWithin(_priceFloor, _priceCeiling))
                                             t.hotels_filters_clear,
@@ -421,7 +422,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                         // rail's first card, which left it pointing at nothing once the rail
                         // went, and a painted card cannot hold it either. This plate is on the
                         // screen whether or not a card is open. See ADR-0006.
-                        if (notice != null && !_loading && _all.isNotEmpty)
+                        if (notice != null && !waitingForPrices && _pricedStays.isNotEmpty)
                             Positioned(left: mapGutter, right: mapGutter, bottom: mapGutter,
                                 child: Material(color: StaySkin.of(context).surface, borderRadius: BorderRadius.circular(14),
                                     child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -429,7 +430,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                             TextButton(onPressed: () => setState(() => _fetchIfNeeded(force: true)),
                                                 child: Text(t.auth_tryAgain)),
                                         ])))),
-                        if (mappable && !_loading && notice == null)
+                        if (mappable && !waitingForPrices && notice == null)
                             Positioned(
                                 left: mapGutter,
                                 bottom: mapGutter,
@@ -438,9 +439,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                     child: _Pill(
                                         skin: StaySkin.of(context),
                                         child: Text(
-                                            state == StayAvailability.checking && !shown.any((h) => h.priceKnown)
-                                                ? t.search_v2_checkingCount(shown.length)
-                                                : t.search_v2_staysCount(shown.where((h) => h.priceKnown).length),
+                                            t.search_v2_staysCount(shown.length),
                                             style: TextStyle(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w700,
