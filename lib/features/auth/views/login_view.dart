@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cheapest_go_mobile/shared/components/airanggo_wordmark.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/components/language_picker.dart';
@@ -69,6 +70,10 @@ class _LoginViewState extends State<LoginView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (brandName == 'AirangGo') ...[
+                        const Align(alignment: Alignment.centerLeft, child: AirangGoWordmark()),
+                        const SizedBox(height: 16),
+                      ],
                       AuthHeader(title: t.auth_welcomeBack, subtitle: t.auth_signInToContinue),
                       const SizedBox(height: 24),
                       if (authStore.errorMessage != null) ...[

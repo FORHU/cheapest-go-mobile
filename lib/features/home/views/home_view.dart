@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cheapest_go_mobile/shared/components/airanggo_wordmark.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:cheapest_go_mobile/app/router/v2_bottom_nav.dart';
@@ -172,23 +173,7 @@ class _Hero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                     if (brandName == 'AirangGo') ...[
-                        Semantics(
-                            label: t.footer_shoproService(brandName),
-                            child: ExcludeSemantics(
-                                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    const Text.rich(TextSpan(children: [
-                                        TextSpan(text: 'airang'),
-                                        TextSpan(text: 'Go', style: TextStyle(
-                                            fontWeight: FontWeight.w700, color: TwPalette.blue400)),
-                                    ]), style: TextStyle(color: TwPalette.slate100, fontSize: 22,
-                                        letterSpacing: -0.3)),
-                                    const SizedBox(width: 8),
-                                    const Text('by', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                                    const SizedBox(width: 6),
-                                    Image.asset('assets/images/shopro_wordmark_dark.png', height: 14),
-                                ]),
-                            ),
-                        ),
+                        const AirangGoWordmark(onDark: true),
                         SizedBox(height: TwSpace.of(4)),
                     ],
                     Text(
