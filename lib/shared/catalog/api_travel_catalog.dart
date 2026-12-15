@@ -832,11 +832,13 @@ class ApiTravelCatalog implements TravelCatalog {
       for (var i = 0; i < rTypes.length; i++) {
         final r = rTypes[i];
         if (r is Map<String, dynamic>) {
+          final nightly = _nightlyRate(r, nights: nights, fallback: price);
+          if (nightly <= 0) continue;
           rooms.add(Room(
             id: r['offerId']?.toString() ?? r['roomCode']?.toString() ?? '${hId}_r$i',
             name: r['roomName']?.toString() ?? 'Room ${i + 1}',
             meta: r['boardCode']?.toString() ?? 'Room only',
-            nightlyRate: _nightlyRate(r, nights: nights, fallback: price),
+            nightlyRate: nightly,
             cancellation: r['refundable'] == true
                 ? (r['refundableTag']?.toString() ?? 'Free cancellation')
                 : null,
