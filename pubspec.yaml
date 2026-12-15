@@ -58,6 +58,7 @@ flutter:
     - assets/images/airanggo_icon_fg.png
     - assets/images/airanggo_mark.png
     - assets/images/airanggo_wordmark.png
+    - assets/images/shopro_wordmark_dark.png
 
   # Bundled rather than fetched at runtime. V2 asks for these two by name in its --font-sans
   # and --font-mono stacks; an app that tracks a flight offline cannot wait on Google to find

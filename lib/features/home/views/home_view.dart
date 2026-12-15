@@ -6,6 +6,7 @@ import 'package:cheapest_go_mobile/features/home/components/stage_chrome.dart';
 import 'package:cheapest_go_mobile/features/home/components/step_search.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/flags/features.dart';
+import 'package:cheapest_go_mobile/shared/lib/env.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_scale.dart';
@@ -162,7 +163,7 @@ class _Hero extends StatelessWidget {
     Widget build(BuildContext context) {
         return Padding(
             padding: EdgeInsets.fromLTRB(
-                TwSpace.of(4), TwSpace.of(16), TwSpace.of(4), TwSpace.of(8),
+                TwSpace.of(4), brandName == 'AirangGo' ? TwSpace.of(6) : TwSpace.of(16), TwSpace.of(4), TwSpace.of(8),
             ),
             child: Column(
                 // Centred: the hero is the one block on the page with nothing beside it, and
@@ -170,6 +171,26 @@ class _Hero extends StatelessWidget {
                 // the edge rather than the page's opening line.
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                    if (brandName == 'AirangGo') ...[
+                        Semantics(
+                            label: t.footer_shoproService(brandName),
+                            child: ExcludeSemantics(
+                                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    const Text.rich(TextSpan(children: [
+                                        TextSpan(text: 'airang'),
+                                        TextSpan(text: 'Go', style: TextStyle(
+                                            fontWeight: FontWeight.w700, color: TwPalette.blue400)),
+                                    ]), style: TextStyle(color: TwPalette.slate100, fontSize: 22,
+                                        letterSpacing: -0.3)),
+                                    const SizedBox(width: 8),
+                                    const Text('by', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                    const SizedBox(width: 6),
+                                    Image.asset('assets/images/shopro_wordmark_dark.png', height: 14),
+                                ]),
+                            ),
+                        ),
+                        SizedBox(height: TwSpace.of(4)),
+                    ],
                     Text(
                         t.landing_journey_hero_kicker,
                         textAlign: TextAlign.center,

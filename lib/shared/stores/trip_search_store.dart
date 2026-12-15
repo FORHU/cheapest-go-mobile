@@ -61,7 +61,7 @@ class TripSearchStore extends ChangeNotifier {
   String get destinationLabel => _destination?.name ?? _airportCode;
 
   void setDestination(DestinationSuggestion place) {
-    if (_destination?.id == place.id) return;
+    if (identical(_destination, place)) return;
     _destination = place;
     // An airport chosen as a destination is still an airport, and the screens that read one
     // should follow rather than stay pointed somewhere the traveller has moved on from.

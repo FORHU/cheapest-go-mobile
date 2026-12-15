@@ -107,11 +107,9 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
             controller: _confirmController,
             label: t.auth_repeatPassword,
             autofillHints: const [AutofillHints.newPassword],
-            // V2's wording and V2's order: empty before mismatched. Neither message exists
-            // in the locale files because V2 holds both as literals in its own form.
             validator: (v) {
-              if (v == null || v.isEmpty) return 'Please confirm your password';
-              if (v != _passwordController.text) return 'Passwords do not match';
+              if (v == null || v.isEmpty) return t.auth_confirmPasswordRequired;
+              if (v != _passwordController.text) return t.auth_passwordsDoNotMatch;
               return null;
             },
             onFieldSubmitted: (_) => _submit(),

@@ -520,6 +520,8 @@ class FlightOffer {
 
 const kTagShuttle = 'Free airport shuttle';
 
+enum StayAvailability { checking, complete, partial }
+
 abstract class TravelCatalog {
   List<Airport> airports();
   Airport? airport(String code);
@@ -590,6 +592,8 @@ abstract class TravelCatalog {
   /// there are simply more arriving. Asking again goes to our own cache, never back to the
   /// supplier — which is the whole point, and why this is a wait rather than a retry.
   Duration? completionDue(String key);
+
+  StayAvailability availability(String key);
 }
 
 class MockTravelCatalog implements TravelCatalog {
@@ -644,6 +648,9 @@ class MockTravelCatalog implements TravelCatalog {
   @override
   /// Fixtures arrive whole; there is no second round to wait for.
   Duration? completionDue(String key) => null;
+
+  @override
+  StayAvailability availability(String key) => StayAvailability.complete;
 
   @override
   List<Airport> airports() => _airports;
@@ -835,6 +842,9 @@ class DefaultTravelCatalog implements TravelCatalog {
 
   @override
   Duration? completionDue(String key) => delegate.completionDue(key);
+
+  @override
+  StayAvailability availability(String key) => delegate.availability(key);
 }
 
 /// The catalogue the app reads from.

@@ -99,12 +99,10 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             _loadNamedHotel(id, ++_request);
             return;
         }
-        if (widget.catalog.hotelsNear(_searchKey).isEmpty && mounted) {
-            setState(() {
-                _loading = true;
-                _failed = false;
-            });
-        }
+        final request = ++_request;
+        _loading = true;
+        _failed = false;
+        _selectedId = null;
         widget.catalog
             .fetchHotels(
                 s.airportCode,
@@ -116,15 +114,16 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 // The answer arrives in phases and this is every phase after the first. The
                 // list itself lives in the catalogue, which `_all` reads straight through to,
                 // so there is nothing to carry here, only the fact that it changed.
-                onUpdate: () { if (mounted) setState(() {}); },
+                onUpdate: () { if (mounted && request == _request) setState(() {}); },
             )
             .then((_) {
-                if (mounted) setState(() => _loading = false);
+                if (!mounted || request != _request) return;
+                setState(() => _loading = false);
                 _collectTheRest(s);
             })
             .catchError((_) {
                 // Asked and could not be told, which is a different answer from "none here".
-                if (mounted) {
+                if (mounted && request == _request) {
                     setState(() {
                         _loading = false;
                         _failed = true;
@@ -291,6 +290,10 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 final s = tripSearchStore;
                 final shown = _apply(_filters);
                 final currency = uiSettingsStore.displayCurrency;
+                final state = widget.hotelId == null ? widget.catalog.availability(_searchKey) : StayAvailability.complete;
+                final offline = widget.hotelId == null && widget.catalog.isOfflineData(_searchKey);
+                final partial = state == StayAvailability.partial;
+                final notice = offline ? t.mobile_hotels_savedPrices : partial ? t.mobile_hotels_partialAvailability : null;
 
                 // A map of stays none of which has a place on it is not a map.
                 //
@@ -332,7 +335,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
 
                         // Looking, or asked and not told. Over everything, as V2 covers the
                         // results surface rather than tucking a spinner into a corner.
-                        if (_loading)
+                        if (_loading || (state == StayAvailability.checking && _all.isEmpty))
                             Positioned.fill(
                                 child: StayStatus(
                                     busy: true,
@@ -348,7 +351,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                         // when nobody ever asked it.
                         else if (_namedHotel?.maintenance == true)
                             Positioned.fill(child: StayStatus(title: t.hotels_maintenance_title, lines: const []))
-                        else if (_failed)
+                        else if (_failed || (partial && _all.isEmpty))
                             Positioned.fill(
                                 child: StayStatus(
                                     title: t.errors_generic,
@@ -409,7 +412,15 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                         // rail's first card, which left it pointing at nothing once the rail
                         // went, and a painted card cannot hold it either. This plate is on the
                         // screen whether or not a card is open. See ADR-0006.
-                        if (mappable && !_loading)
+                        if (notice != null && !_loading && _all.isNotEmpty)
+                            Positioned(left: mapGutter, right: mapGutter, bottom: mapGutter,
+                                child: Material(color: StaySkin.of(context).surface, borderRadius: BorderRadius.circular(14),
+                                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                        child: Row(children: [Expanded(child: Text(notice)),
+                                            TextButton(onPressed: () => setState(() => _fetchIfNeeded(force: true)),
+                                                child: Text(t.auth_tryAgain)),
+                                        ])))),
+                        if (mappable && !_loading && notice == null)
                             Positioned(
                                 left: mapGutter,
                                 bottom: mapGutter,
@@ -418,7 +429,9 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                     child: _Pill(
                                         skin: StaySkin.of(context),
                                         child: Text(
-                                            t.search_v2_staysCount(shown.length),
+                                            state == StayAvailability.checking && !shown.any((h) => h.priceKnown)
+                                                ? t.search_v2_checkingCount(shown.length)
+                                                : t.search_v2_staysCount(shown.where((h) => h.priceKnown).length),
                                             style: TextStyle(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w700,

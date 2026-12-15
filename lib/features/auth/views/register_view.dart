@@ -18,6 +18,7 @@ class _RegisterViewState extends State<RegisterView> {
   final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
 
   @override
   void initState() {
@@ -33,6 +34,7 @@ class _RegisterViewState extends State<RegisterView> {
     _lastNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
@@ -123,15 +125,27 @@ class _RegisterViewState extends State<RegisterView> {
                       AuthPasswordField(
                         controller: _passwordController,
                         label: t.auth_strongPassword,
+                        textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.newPassword],
                         validator: (v) => validateNewPassword(t, v),
-                        onFieldSubmitted: (_) => _submit(),
                         enabled: !loading,
                       ),
                       const SizedBox(height: 8),
                       // The rules, live, as V2 shows them — instead of a helper line that
                       // named only one of the three.
                       PasswordRulesChecklist(password: _passwordController.text),
+                      const SizedBox(height: 16),
+                      AuthPasswordField(
+                        controller: _confirmController,
+                        label: t.auth_confirmPassword,
+                        autofillHints: const [AutofillHints.newPassword],
+                        validator: (v) {
+                          if (v == null || v.isEmpty) return t.auth_confirmPasswordRequired;
+                          return v == _passwordController.text ? null : t.auth_passwordsDoNotMatch;
+                        },
+                        onFieldSubmitted: (_) => _submit(),
+                        enabled: !loading,
+                      ),
                       const SizedBox(height: 24),
                       AuthSubmitButton(
                         label: t.auth_createAccount,

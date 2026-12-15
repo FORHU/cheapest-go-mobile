@@ -400,6 +400,11 @@
       "city": {}
     }
   },
+  "@footer_shoproService": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
   "@golf_booking_extraAdd": {
     "placeholders": {
       "name": {}
@@ -2269,6 +2274,7 @@
   "footer_copyright": "© 2026 FORHU Inc. All rights reserved.",
   "footer_copyrightMinimal": "AirangGo © 2026",
   "footer_enterprise": "Enterprise",
+  "footer_faq": "FAQ",
   "footer_flights": "Flights",
   "footer_flightsApi": "Flights API",
   "footer_hotels": "Hotels",
@@ -2280,6 +2286,7 @@
   "footer_privacy": "Privacy",
   "footer_privacyMinimal": "Privacy Policy",
   "footer_reportBug": "Report a Bug",
+  "footer_shoproService": "{brand} is a SHOPRO service",
   "footer_support": "Support",
   "footer_tagline": "Engineered for the discerning traveler.",
   "footer_taglinePrecision": "Precision data. Zero compromise.",
@@ -3126,11 +3133,13 @@
   "mobile_hotels_noRatingYet": "No rating yet",
   "mobile_hotels_noneFoundIn": "We could not find hotels in {place}",
   "mobile_hotels_nothingNearby": "Nothing of this kind nearby",
+  "mobile_hotels_partialAvailability": "Some hotels could not be checked. Showing confirmed prices.",
   "mobile_hotels_partnersUnreachable": "We could not reach our hotel partners just now.",
   "mobile_hotels_readLess": "Read less",
   "mobile_hotels_removeSavedStay": "Remove from saved stays",
   "mobile_hotels_reviewsCount": "{count} reviews",
   "mobile_hotels_saveStay": "Save this stay",
+  "mobile_hotels_savedPrices": "Showing saved prices. Check again for current availability.",
   "mobile_hotels_searchingPrices": "Checking availability and prices",
   "mobile_hotels_sortCheapest": "Cheapest first",
   "mobile_hotels_sortMostReviewed": "Most reviewed",
