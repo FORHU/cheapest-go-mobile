@@ -31,6 +31,7 @@ class SupportStream {
   StreamSubscription<String>? _sub;
   Timer? _retry;
   bool _running = false;
+  int _generation = 0;
   int _failures = 0;
 
   bool get running => _running;
@@ -57,6 +58,7 @@ class SupportStream {
   }
 
   void _hangUp() {
+    ++_generation;
     _retry?.cancel();
     _retry = null;
     unawaited(_sub?.cancel());
@@ -67,10 +69,12 @@ class SupportStream {
 
   Future<void> _connect() async {
     if (!_running) return;
+    final generation = _generation;
     EventLines lines;
     try {
       lines = await connect();
     } on ApiError catch (e) {
+      if (generation != _generation) return;
       // Signed out, or the account cannot read a stream: retrying will not change that.
       if (e.status == 401 || e.status == 403) {
         stop();
@@ -79,10 +83,11 @@ class SupportStream {
       _scheduleRetry();
       return;
     } catch (_) {
+      if (generation != _generation) return;
       _scheduleRetry();
       return;
     }
-    if (!_running) {
+    if (!_running || generation != _generation) {
       lines.close();
       return;
     }

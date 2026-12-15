@@ -19,6 +19,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
+
 import 'package:cheapest_go_mobile/features/support/api/support_api.dart';
 import 'package:cheapest_go_mobile/features/support/lib/support_state.dart';
 import 'package:cheapest_go_mobile/features/support/lib/support_stream.dart';
@@ -67,8 +69,10 @@ class SupportChatStore extends ChangeNotifier {
   /// Whether this account may use the chat. The app composes it from who is signed in.
   bool enabled = false;
 
-  // Whether the conversation has been asked for since the chat was enabled.
-  bool _started = false;
+  bool checkingOnOpen = false;
+  bool get resolved => conversation?.status == 'resolved';
+  String? _draftAfter;
+  int _readVersion = 0;
   // A refresh in flight, and whether another was asked for meanwhile.
   bool _refreshing = false;
   bool _refreshAgain = false;
@@ -98,7 +102,8 @@ class SupportChatStore extends ChangeNotifier {
     _state = const SupportState();
     staged = const [];
     sending = failed = attaching = false;
-    _started = false;
+    checkingOnOpen = false;
+    _draftAfter = null;
     _draft = null;
     if (value) unawaited(_loadAvailability());
     _notify();
@@ -147,17 +152,17 @@ class SupportChatStore extends ChangeNotifier {
   Future<void> open() async {
     if (!enabled) return;
     _state = _state.openedPanel();
-    _notify();
-    if (_started) return;
-    _started = true;
-
     final session = _session;
-    // Read only: looking does not create a chat (ADR-0044).
-    final found = await _api.conversation().catchError((Object _) => null);
-    if (session != _session || found == null) return;
-    _state = _state.opened(found.conversation, found.messages);
-    _stream.start();
+    checkingOnOpen = true;
     _notify();
+    try {
+      await _readTranscript();
+    } finally {
+      if (session == _session) {
+        checkingOnOpen = false;
+        _notify();
+      }
+    }
   }
 
   void close() {
@@ -179,19 +184,45 @@ class SupportChatStore extends ChangeNotifier {
     try {
       do {
         _refreshAgain = false;
-        final found = await _api.conversation().catchError((Object _) => null);
+        await _readTranscript();
         if (session != _session) return;
-        if (found == null) continue;
-        var next = _state.copyWith(conversation: found.conversation);
-        for (final m in found.messages) {
-          next = next.received(m);
-        }
-        _state = next;
-        _notify();
       } while (_refreshAgain);
     } finally {
       _refreshing = false;
     }
+  }
+
+  Future<void> _readTranscript() async {
+    final version = ++_readVersion;
+    final session = _session;
+    final found = await _api.conversation().catchError((Object _) => null);
+    if (session != _session || version != _readVersion || _disposed || found == null) return;
+    // Until the first new message, the API still returns the case the customer just left.
+    if (found.conversation.id == _draftAfter) return;
+    if (found.conversation.id != conversation?.id) {
+      _stream.stop();
+      _state = SupportState(panelOpen: panelOpen).opened(found.conversation, found.messages);
+      staged = const [];
+      _stream.start();
+    } else {
+      var next = _state.copyWith(conversation: found.conversation);
+      for (final message in found.messages) {
+        next = next.received(message);
+      }
+      _state = next;
+    }
+    _notify();
+  }
+
+  void startNew() {
+    if (!resolved || sending || attaching) return;
+    _draftAfter = conversation!.id;
+    ++_readVersion;
+    _stream.stop();
+    _state = SupportState(panelOpen: panelOpen);
+    staged = const [];
+    failed = false;
+    _notify();
   }
 
   // ── Writing ──────────────────────────────────────────────────────────────────
@@ -203,16 +234,17 @@ class SupportChatStore extends ChangeNotifier {
     if (existing != null) return existing;
     final session = _session;
     final conversation = await _api.openConversation(locale());
-    if (session == _session) {
+    if (session == _session && !_disposed) {
+      ++_readVersion;
       _state = _state.opened(conversation, const []);
       _stream.start();
     }
     return conversation;
   }
 
-  Future<void> send(String body) async {
+  Future<bool> send(String body) async {
     final text = body.trim();
-    if (text.isEmpty || !enabled) return;
+    if (text.isEmpty || !enabled || resolved || checkingOnOpen || sending || attaching) return false;
     final files = staged;
     final session = _session;
 
@@ -224,15 +256,19 @@ class SupportChatStore extends ChangeNotifier {
 
     try {
       final conversation = await _conversationForWriting();
+      if (session != _session || _disposed) return false;
       final message = await _api.send(conversation.id, text, [for (final f in files) f.id]);
-      if (session != _session) return;
+      if (session != _session || _disposed || conversation.id != _state.conversation?.id) return false;
       _state = _state.confirmedSend(clientId, message);
       // Only once bound to a message; a failed send leaves them staged to retry.
       staged = const [];
-    } catch (_) {
-      if (session != _session) return;
+      return true;
+    } catch (error) {
+      if (session != _session) return false;
       _state = _state.sendFailed(clientId);
       failed = true;
+      if (error is ApiError && error.status == 409) await _readTranscript();
+      return false;
     } finally {
       if (session == _session) {
         sending = false;
@@ -243,27 +279,24 @@ class SupportChatStore extends ChangeNotifier {
 
   Future<void> attach() async {
     final pick = pickFile;
-    if (pick == null || !enabled || attaching) return;
+    if (pick == null || !enabled || resolved || checkingOnOpen || sending || attaching) return;
     final session = _session;
-    final PickedSupportFile? file;
-    try {
-      file = await pick();
-    } catch (_) {
-      return;
-    }
-    if (file == null || session != _session) return;
-
+    final selectedFor = conversation?.id;
     attaching = true;
     failed = false;
     _notify();
     try {
+      final file = await pick();
+      if (file == null || session != _session || _disposed || resolved || selectedFor != _state.conversation?.id) return;
       final conversation = await _conversationForWriting();
+      if (session != _session || _disposed) return;
       final stored = await _api.upload(conversation.id, file.name, file.bytes);
-      if (session != _session) return;
+      if (session != _session || _disposed || conversation.id != _state.conversation?.id) return;
       staged = [...staged, stored];
-    } catch (_) {
+    } catch (error) {
       if (session != _session) return;
       failed = true;
+      if (error is ApiError && error.status == 409) await _readTranscript();
     } finally {
       if (session == _session) {
         attaching = false;
