@@ -126,7 +126,9 @@ class ProfileView extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      AppLocalizations.of(context)!.mobile_account_tagline,
+                      brandName == 'AirangGo'
+                          ? AppLocalizations.of(context)!.footer_shoproService(brandName)
+                          : AppLocalizations.of(context)!.mobile_account_tagline,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
                       ),

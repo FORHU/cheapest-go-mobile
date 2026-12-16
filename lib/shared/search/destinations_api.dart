@@ -23,6 +23,11 @@ class DestinationSuggestion {
         this.iata,
         this.latitude,
         this.longitude,
+        this.rung,
+        this.bbox,
+        this.canonicalCity,
+        this.districtName,
+        this.placeId,
     });
 
     /// What the search is pointed at afterwards. For an airport this is its IATA code.
@@ -41,6 +46,29 @@ class DestinationSuggestion {
     /// not at a name — V2 carries the same pair through its search URL.
     final double? latitude;
     final double? longitude;
+    final String? rung;
+    final List<double>? bbox;
+    final String? canonicalCity;
+    final String? districtName;
+    // Only autocomplete supplies a provider ID. Trending and curated city names do not.
+    final String? placeId;
+
+    String? get searchRung => rung ?? switch (kind) {
+        DestinationKind.city => 'city',
+        DestinationKind.country => 'country',
+        _ => null,
+    };
+
+    bool get canIncludeNearby => searchRung == 'city' && districtName == null &&
+        latitude != null && longitude != null;
+
+    bool containsCoordinates(double lat, double lng) {
+        final bounds = bbox;
+        if (bounds == null) return true;
+        final [west, south, east, north] = bounds;
+        final withinLongitude = west <= east ? lng >= west && lng <= east : lng >= west || lng <= east;
+        return withinLongitude && lat >= south && lat <= north;
+    }
 
     /// A city has no IATA code and an airport always does, which is how a caller tells a
     /// stays destination from a flight endpoint without inspecting [kind].
@@ -49,6 +77,37 @@ class DestinationSuggestion {
     /// A named property, which is opened rather than searched for. [id] is the catalogue's
     /// `hotel_id`, which is what `/hotel/:id` takes.
     bool get isHotel => kind == DestinationKind.hotel;
+
+    Map<String, dynamic> toPlace() => {
+        'id': id, 'placeId': placeId, 'type': kind.name, 'title': name, 'subtitle': city,
+        'countryCode': countryCode, 'rung': rung, 'bbox': bbox, 'canonicalCity': canonicalCity,
+        'districtName': districtName, 'lat': latitude, 'lng': longitude,
+    };
+
+    static DestinationSuggestion? fromPlace(Map<String, dynamic> r) {
+        final id = (r['type'] == 'hotel' ? r['id'] : r['id'] ?? r['code'] ?? r['title'])?.toString();
+        final name = (r['title'] ?? r['name'])?.toString();
+        if (id == null || id.isEmpty || name == null || name.isEmpty) return null;
+        return DestinationSuggestion(
+            id: id,
+            kind: _kindOf(type: r['type']?.toString(), rung: r['rung']?.toString()),
+            placeId: (r.containsKey('placeId') ? r['placeId'] : r['id'])?.toString(),
+            rung: r['rung']?.toString(),
+            bbox: switch (r['bbox']) {
+                [num w, num s, num e, num n] when w.abs() <= 180 && e.abs() <= 180 &&
+                        s >= -90 && n <= 90 && s <= n =>
+                    [w.toDouble(), s.toDouble(), e.toDouble(), n.toDouble()],
+                _ => null,
+            },
+            districtName: r['districtName']?.toString(),
+            canonicalCity: r['canonicalCity']?.toString(),
+            name: name,
+            city: (r['subtitle'] ?? r['city'])?.toString(),
+            countryCode: (r['countryCode'] ?? '').toString(),
+            latitude: (r['lat'] as num?)?.toDouble(),
+            longitude: (r['lng'] as num?)?.toDouble(),
+        );
+    }
 
     @override
     String toString() => 'DestinationSuggestion($kind, $id, $name)';
@@ -111,7 +170,7 @@ class DestinationsApi {
             final res = await _client.get(path, options: _options);
             final rows = _rowsOf(res);
             return rows
-                .map((r) => forFlights ? _airport(r) : _destination(r))
+                .map((r) => forFlights ? _airport(r) : DestinationSuggestion.fromPlace(r))
                 .whereType<DestinationSuggestion>()
                 .toList();
         } catch (_) {
@@ -179,20 +238,7 @@ class DestinationsApi {
     /// `title` is the place and `subtitle` is where it is, so "Manila" and "Manila,
     /// Philippines" tell a person which of the three Manilas they mean. Reading `name` and
     /// `city` instead, as this did, left every suggestion labelled with its Mapbox id.
-    DestinationSuggestion? _destination(Map<String, dynamic> r) {
-        final id = (r['type'] == 'hotel' ? r['id'] : r['id'] ?? r['code'] ?? r['title'])?.toString();
-        final name = (r['title'] ?? r['name'])?.toString();
-        if (id == null || id.isEmpty || name == null || name.isEmpty) return null;
-        return DestinationSuggestion(
-            id: id,
-            kind: _kindOf(type: r['type']?.toString(), rung: r['rung']?.toString()),
-            name: name,
-            city: (r['subtitle'] ?? r['city'])?.toString(),
-            countryCode: (r['countryCode'] ?? '').toString(),
-            latitude: (r['lat'] as num?)?.toDouble(),
-            longitude: (r['lng'] as num?)?.toDouble(),
-        );
-    }
+
 }
 
 /// The app's instance. Replaced in tests.

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cheapest_go_mobile/shared/search/destinations_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The last few places this person searched for, kept on their device.
@@ -36,13 +37,18 @@ class RecentDestinations {
     }
   }
 
-  Future<List<String>> read() async {
+  Future<List<DestinationSuggestion>> readPlaces() async {
     try {
       final raw = (await _store())?.getString(_key);
       if (raw == null || raw.isEmpty) return const [];
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
-      return decoded.whereType<String>().where((s) => s.trim().isNotEmpty).toList();
+      return decoded.map((entry) => switch (entry) {
+        String name when name.trim().isNotEmpty => DestinationSuggestion(
+            id: name, kind: DestinationKind.city, name: name),
+        Map<String, dynamic> place => DestinationSuggestion.fromPlace(place),
+        _ => null,
+      }).whereType<DestinationSuggestion>().toList();
     } catch (_) {
       // Including a value written by an older version in another shape.
       return const [];
@@ -53,18 +59,23 @@ class RecentDestinations {
   ///
   /// Matched without case so "Cebu" typed today does not sit under "cebu" from yesterday —
   /// the spelling that is kept is the newest one, because that is the one just confirmed.
+  Future<List<String>> read() async => (await readPlaces()).map((p) => p.name).toList();
+
   Future<List<String>> remember(String city) async {
     final name = city.trim();
     if (name.isEmpty) return read();
+    final saved = await rememberPlace(DestinationSuggestion(id: name, kind: DestinationKind.city, name: name));
+    return saved.map((p) => p.name).toList();
+  }
 
-    final kept = await read();
-    final next = <String>[
-      name,
-      ...kept.where((c) => c.toLowerCase() != name.toLowerCase()),
+  Future<List<DestinationSuggestion>> rememberPlace(DestinationSuggestion place) async {
+    final kept = await readPlaces();
+    final next = [
+      place,
+      ...kept.where((other) => other.name.toLowerCase() != place.name.toLowerCase()),
     ].take(max).toList();
-
     try {
-      await (await _store())?.setString(_key, jsonEncode(next));
+      await (await _store())?.setString(_key, jsonEncode(next.map((p) => p.toPlace()).toList()));
     } catch (_) {
       // Remembered for this session regardless; the list returned is what the caller shows.
     }

@@ -12,12 +12,14 @@ class StayFilters {
     const StayFilters({
         this.sort = StaySort.recommended,
         this.stars = const {},
+        this.nearby = false,
         this.minPrice = double.negativeInfinity,
         this.maxPrice = double.infinity,
     });
 
     final StaySort sort;
     final Set<int> stars;
+    final bool nearby;
     final double minPrice;
     final double maxPrice;
 
@@ -26,10 +28,11 @@ class StayFilters {
     bool narrowedWithin(double floor, double ceiling) =>
         stars.isNotEmpty || minPrice > floor || maxPrice < ceiling;
 
-    StayFilters copyWith({StaySort? sort, Set<int>? stars, double? minPrice, double? maxPrice}) =>
+    StayFilters copyWith({StaySort? sort, Set<int>? stars, bool? nearby, double? minPrice, double? maxPrice}) =>
         StayFilters(
             sort: sort ?? this.sort,
             stars: stars ?? this.stars,
+            nearby: nearby ?? this.nearby,
             minPrice: minPrice ?? this.minPrice,
             maxPrice: maxPrice ?? this.maxPrice,
         );
@@ -42,10 +45,12 @@ class StayFiltersSheet extends StatefulWidget {
         required this.priceFloor,
         required this.priceCeiling,
         required this.matching,
+        this.offerNearby = false,
         super.key,
     });
 
     final StayFilters filters;
+    final bool offerNearby;
 
     /// The cheapest and dearest stay found, which is what the price slider spans. V2 only
     /// knows these once results have streamed, and so does this.
@@ -90,6 +95,13 @@ class _StayFiltersSheetState extends State<StayFiltersSheet> {
                             ),
                         ),
                         const SizedBox(height: 18),
+                        if (widget.offerNearby)
+                            SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(t.search_v2_includeNearbyCities),
+                                value: _draft.nearby,
+                                onChanged: (value) => setState(() => _draft = _draft.copyWith(nearby: value)),
+                            ),
                         _Heading(AppLocalizations.of(context)!.flights_filtersPanel_sortBy, skin: skin),
                         const SizedBox(height: 10),
                         // The five V2 offers, in V2's order.
@@ -149,7 +161,8 @@ class _StayFiltersSheetState extends State<StayFiltersSheet> {
                                 Expanded(
                                   child: FilledButton(
                                     onPressed: () => Navigator.of(context).pop(_draft),
-                                    child: Text(t.search_v2_staysCount(widget.matching(_draft))),
+                                    child: Text(_draft.nearby == widget.filters.nearby
+                                        ? t.search_v2_staysCount(widget.matching(_draft)) : t.landing_search_submit),
                                   ),
                                 ),
                             ],
