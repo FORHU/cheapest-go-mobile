@@ -20,10 +20,10 @@ class StorefrontWordmark extends StatelessWidget {
     final dark = onDark ?? Theme.of(context).brightness == Brightness.dark;
     final name = storefrontName(brand);
     final airang = name == 'AirangGo';
-    final brand = airang ? 'airanggo' : 'cheapestgo';
+    final slug = airang ? 'airanggo' : 'cheapestgo';
     final width = height * (airang ? 1402 : 1722) / 312;
     return Image.asset(
-      'assets/images/brand/$brand-wordmark-${dark ? 'dark' : 'light'}.png',
+      'assets/images/brand/$slug-wordmark-${dark ? 'dark' : 'light'}.png',
       width: width,
       height: height,
       fit: BoxFit.contain,
