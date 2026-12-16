@@ -116,6 +116,7 @@ class DocumentShell extends StatelessWidget {
         required this.children,
         this.reference,
         this.issued,
+        this.brand,
         super.key,
     });
 
@@ -127,6 +128,7 @@ class DocumentShell extends StatelessWidget {
 
     /// The document's own date line beside the reference, already worded.
     final String? issued;
+    final String? brand;
     final List<Widget> children;
 
     @override
@@ -149,8 +151,8 @@ class DocumentShell extends StatelessWidget {
                             children: [
                                 Row(
                                     children: [
-                                        const Expanded(
-                                            child: Align(alignment: Alignment.centerLeft, child: StorefrontWordmark(height: 26)),
+                                        Expanded(
+                                            child: Align(alignment: Alignment.centerLeft, child: StorefrontWordmark(height: 26, brand: brand)),
                                         ),
                                         const SizedBox(width: 16),
                                         _StatusBadge(label: status, tone: statusTone),
@@ -640,6 +642,7 @@ class PaymentReceipt extends StatelessWidget {
 
         return DocumentShell(
             title: flight != null ? t.documents_receipt_titleItinerary : t.documents_receipt_title,
+            brand: booking.sourceBrand,
             icon: LucideIcons.receipt,
             reference: number,
             issued: issuedOn == null ? null : t.documents_receipt_issuedOn(_date(issuedOn)),

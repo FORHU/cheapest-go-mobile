@@ -94,6 +94,7 @@ class ApiBookingsSource implements BookingsSource {
             : _text(m['booking_reference']);
 
         return HotelStayBooking(
+            sourceBrand: _textOrNull(m['source_brand']),
             id: _text(m['id']).isNotEmpty ? _text(m['id']) : reference,
             reference: reference,
             status: _text(m['status'], 'confirmed'),
@@ -160,6 +161,7 @@ class ApiBookingsSource implements BookingsSource {
 
         final pnr = _text(m['pnr']);
         return FlightTripBooking(
+            sourceBrand: _textOrNull(m['source_brand']),
             id: _text(m['id']),
             reference: _text(m['booking_reference']).isNotEmpty ? _text(m['booking_reference']) : pnr,
             pnr: pnr,

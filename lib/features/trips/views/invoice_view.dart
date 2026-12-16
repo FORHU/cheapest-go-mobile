@@ -210,7 +210,7 @@ class _InvoiceReceipt extends StatelessWidget {
                                     child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                            const StorefrontWordmark(height: 28),
+                                            StorefrontWordmark(height: 28, brand: booking.sourceBrand),
                                             const SizedBox(height: 2),
                                             Text(t.invoice_yourTravelPartner, style: const TextStyle(fontSize: 12, color: TwPalette.slate400)),
                                         ],
@@ -435,7 +435,7 @@ class _InvoiceReceipt extends StatelessWidget {
                             child: Text.rich(
                                 TextSpan(
                                     children: [
-                                        TextSpan(text: 'Thank you for booking with $brandName. For support, contact '),
+                                        TextSpan(text: 'Thank you for booking with ${storefrontName(booking.sourceBrand)}. For support, contact '),
                                         const TextSpan(text: 'crm@myfarebox.com', style: TextStyle(color: TwPalette.indigo500)),
                                     ],
                                 ),

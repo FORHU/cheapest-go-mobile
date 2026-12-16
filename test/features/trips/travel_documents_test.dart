@@ -75,6 +75,7 @@ FlightTripBooking _flight({bool ticketed = false, String status = 'confirmed'}) 
 
 HotelStayBooking _hotel({String status = 'confirmed'}) => HotelStayBooking(
     id: 'h1a2b3c4-0000-4000-8000-000000000002',
+    sourceBrand: 'CheapestGo',
     reference: 'TGX-998877',
     bookingReference: 'CG-HT5678',
     status: status,
@@ -188,6 +189,7 @@ void main() {
                 theme: AppTheme.dark,
             );
             expect(find.text(_t.documents_receipt_title), findsOneWidget);
+            expect(tester.widgetList<Image>(find.byType(Image)).any((image) => image.semanticLabel == 'CheapestGo'), isTrue);
             expect(tester.widgetList<Image>(find.byType(Image)).any((image) =>
                 image.image is NetworkImage && (image.image as NetworkImage).url == 'https://cdn.worldota.net/t/640x400/booked.jpg'), isTrue);
             await _scrollThrough(tester);
