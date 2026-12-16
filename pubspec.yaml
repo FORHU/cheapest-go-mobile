@@ -57,7 +57,7 @@ flutter:
     # the image service threw on every launch.
     - assets/images/airanggo_icon_fg.png
     - assets/images/airanggo_mark.png
-    - assets/images/airanggo_wordmark.png
+    - assets/images/brand/
     - assets/images/shopro_wordmark_dark.png
     - assets/images/shopro_wordmark_light.png
 

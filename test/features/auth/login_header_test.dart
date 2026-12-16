@@ -13,7 +13,10 @@ void main() {
     expect(tester.widget<AppBar>(find.byType(AppBar)).title, isA<AirangGoWordmark>());
     final mark = find.byType(AirangGoWordmark);
     expect(mark, findsOneWidget);
-    final shopro = find.descendant(of: mark, matching: find.byType(Image));
+    final shopro = find.image(const AssetImage('assets/images/shopro_wordmark_light.png'));
+    final logo = find.descendant(of: mark, matching: find.byType(Image)).first;
+    final asset = tester.widget<Image>(logo).image as ResizeImage;
+    expect((asset.imageProvider as AssetImage).assetName, 'assets/images/brand/airanggo-wordmark-light.png');
     expect(tester.getSize(shopro), const Size(84, 21));
     expect(tester.getRect(shopro).width, greaterThan(56));
 
@@ -21,5 +24,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(shopro).right, lessThan(tester.getRect(find.byType(LanguageAction)).left));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the dark sign-in header uses both dark-background assets', (tester) async {
+    await pumpScreen(tester, const LoginView(), theme: ThemeData.dark());
+    final images = find.descendant(of: find.byType(AirangGoWordmark), matching: find.byType(Image));
+    final asset = tester.widget<Image>(images.first).image as ResizeImage;
+    expect((asset.imageProvider as AssetImage).assetName, 'assets/images/brand/airanggo-wordmark-dark.png');
+    expect(find.image(const AssetImage('assets/images/shopro_wordmark_dark.png')), findsOneWidget);
   });
 }

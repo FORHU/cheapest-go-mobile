@@ -18,6 +18,7 @@ import 'package:cheapest_go_mobile/features/trips/lib/travel_documents.dart';
 import 'package:cheapest_go_mobile/features/trips/models/trip_booking.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/lib/env.dart';
+import 'package:cheapest_go_mobile/shared/components/storefront_wordmark.dart';
 import 'package:cheapest_go_mobile/shared/lib/http.dart';
 import 'package:cheapest_go_mobile/shared/lib/receipt_url.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
@@ -209,15 +210,7 @@ class _InvoiceReceipt extends StatelessWidget {
                                     child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                            const Text(
-                                                brandName,
-                                                style: TextStyle(
-                                                    fontSize: 24,
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: -0.6,
-                                                    color: TwPalette.indigo600,
-                                                ),
-                                            ),
+                                            const StorefrontWordmark(height: 28),
                                             const SizedBox(height: 2),
                                             Text(t.invoice_yourTravelPartner, style: const TextStyle(fontSize: 12, color: TwPalette.slate400)),
                                         ],
