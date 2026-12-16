@@ -15,6 +15,7 @@ import 'package:cheapest_go_mobile/shared/auth/rbac.dart';
 import 'package:cheapest_go_mobile/shared/auth/roles.dart';
 import 'package:cheapest_go_mobile/shared/components/app_buttons.dart';
 import 'package:cheapest_go_mobile/shared/components/glass_card.dart';
+import 'package:cheapest_go_mobile/shared/brand/ago_logo_motion.dart';
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
 import 'package:cheapest_go_mobile/shared/errors/error_router.dart';
 import 'package:cheapest_go_mobile/shared/errors/retry_policy.dart';
@@ -183,7 +184,7 @@ void main() {
     // The brand first, for as long as starting takes. Every route is held here until then,
     // the sign-in form included: a session being restored reads as signed out, and the form
     // is the wrong answer to "not back yet".
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AgoLogoMotion), findsOneWidget);
     expect(find.text('다시 오신 것을 환영합니다'), findsNothing);
 
     appStartup.markReady();

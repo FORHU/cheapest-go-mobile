@@ -8,6 +8,7 @@ import 'package:cheapest_go_mobile/app/startup.dart';
 import 'package:cheapest_go_mobile/app/support_chat.dart';
 import 'package:cheapest_go_mobile/shared/flags/features.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
+import 'package:cheapest_go_mobile/shared/brand/ago_logo_motion.dart';
 import 'package:cheapest_go_mobile/app/router/v2_bottom_nav.dart';
 import 'package:cheapest_go_mobile/features/onboarding/stores/onboarding_store.dart';
 import 'package:cheapest_go_mobile/features/onboarding/views/onboarding_view.dart';
@@ -59,12 +60,15 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
       // The gate: no account, no app. See `auth_gate.dart` and ADR-0005 — this is the one
       // place mobile deliberately parts company with V2, which lets anyone browse signed out.
       redirect: gate ? (context, state) => routerGateRedirect(state.uri.toString()) : null,
-      // Three now: startup finishing is as much a reason to re-ask the gate as signing in
-      // or the server answering what an account owes.
+      // Four now: startup finishing is as much a reason to re-ask the gate as signing in or
+      // the server answering what an account owes, and the splash finishing its own
+      // animation is the last of them — without it the gate would never be asked again
+      // after readiness, and the splash would hold until something else happened to move.
       refreshListenable: GateListenable([
         appStartup,
         authStore,
         onboardingStore,
+        splashHold,
       ]),
 
       // Counts sheets and dialogs so the Support launcher steps aside under them. Each branch
@@ -75,7 +79,28 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
         GoRoute(path: splashPath, builder: (_, _) => const _StartingView()),
         GoRoute(path: onboardingPath, builder: (_, _) => const OnboardingView()),
         StatefulShellRoute.indexedStack(
-          builder: (context, state, navigationShell) => MainScaffoldShell(navigationShell: navigationShell),
+          // The app fades up through the white the splash left behind, rather than the
+          // platform's push.
+          //
+          // The splash's last act is the mark fading out on white; if the app then slid or
+          // zoomed in over it, the handover would be two moves rather than one. A fade on
+          // the same white is the only transition that cannot be seen starting.
+          //
+          // This is the shell's own page, and the branches are an `indexedStack`, so it is
+          // built once and the tabs swap an index underneath it. Nothing here runs when
+          // somebody changes tab — only when the app is entered, which is the moment this
+          // is about.
+          pageBuilder: (context, state, navigationShell) => CustomTransitionPage<void>(
+            key: state.pageKey,
+            transitionDuration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 420),
+            child: MainScaffoldShell(navigationShell: navigationShell),
+            transitionsBuilder: (context, animation, _, child) => FadeTransition(
+              opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+              child: child,
+            ),
+          ),
           branches: [
             StatefulShellBranch(observers: [PopupTracker()], routes: [GoRoute(path: '/', builder: (_, _) => const HomeView())]),
             StatefulShellBranch(
@@ -271,17 +296,43 @@ String _flightSearchFromStore() {
 /// an expired token, a dropped connection, an API that is not answering — leaves the app
 /// spinning on this screen with no route to anywhere, which is exactly what it did the first
 /// time it ran on a handset.
-class _StartingView extends StatelessWidget {
+class _StartingView extends StatefulWidget {
   const _StartingView();
 
+  @override
+  State<_StartingView> createState() => _StartingViewState();
+}
+
+class _StartingViewState extends State<_StartingView> {
   /// White in both themes, and the same white `@color/splash_background` paints the Android
   /// launch window and `windowSplashScreenBackground` the Android 12 one.
   ///
-  /// This is the whole of the handover now: the system shows the icon, this screen shows the
-  /// background it was shown on, and nothing moves between them. The brand marks are drawn
-  /// dark-on-light anyway, and the app opens light whatever the handset is set to
-  /// (ADR-0037), so one background is the honest answer rather than a compromise.
+  /// The brand marks are drawn dark-on-light anyway, and the app opens light whatever the
+  /// handset is set to (ADR-0037), so one background is the honest answer rather than a
+  /// compromise.
   static const _ground = Color(0xFFFFFFFF);
+
+  @override
+  void initState() {
+    super.initState();
+    // Already held — [splashHold] starts that way, because every launch begins here. This
+    // is for the second mount: nothing routes back to the splash today, but a screen that
+    // silently stopped holding the door the second time it was shown would be a nasty thing
+    // to debug. Deferred past the frame because notifying the router mid-build is an error.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) splashHold.value = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    // Every way out of this screen clears the hold. This is the one that catches the cases
+    // nobody thought of — the gate must never be left holding a door for a screen that is
+    // no longer there. Deferred for the same reason: this runs while the tree is being
+    // taken apart, and the router cannot be told to rebuild in the middle of that.
+    WidgetsBinding.instance.addPostFrameCallback((_) => splashHold.value = false);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -290,11 +341,18 @@ class _StartingView extends StatelessWidget {
     return Scaffold(
       backgroundColor: _ground,
       body: ListenableBuilder(
-        listenable: Listenable.merge([appStartup, onboardingStore]),
+        listenable: Listenable.merge([appStartup, authStore, onboardingStore]),
         builder: (context, _) {
           final stuck = appStartup.failed || onboardingStore.failed;
 
           if (stuck) {
+            // Nothing is going to finish, so nothing is going to clear the hold. Let it go
+            // here: the screen below offers a way out, and a screen offering a way out must
+            // not also be the reason the way out is shut. Setting a [ValueNotifier] to the
+            // value it already holds does not notify, so repeating this on every rebuild
+            // while stuck costs nothing.
+            WidgetsBinding.instance.addPostFrameCallback((_) => splashHold.value = false);
+
             return SafeArea(
               child: Center(
                 child: Padding(
@@ -308,26 +366,25 @@ class _StartingView extends StatelessWidget {
             );
           }
 
-          // No logo here. The brand has already been shown — by the launcher animation and
-          // then the launch window — and showing it a third time is not continuity, it is
-          // the logo again at a different size.
+          // The logo, moving.
           //
-          // This screen drew it too at first, matched to the launch window at 108dp, on the
-          // theory that identical frames would hand over invisibly. On a handset they did
-          // not read as one frame; they read as the logo twice, the first pass soft and
-          // large from the system's own zoom. Matching two stages we control does nothing
-          // about a third we do not, and the way to stop a logo appearing twice is to draw
-          // it once.
+          // This screen held a bare spinner, because an earlier attempt drew the mark here
+          // static at 108dp to match the launch window and it read as the logo twice — the
+          // first pass soft and large from the system's own zoom, the second sharp and
+          // small — rather than as one continuous frame. That reasoning was about a still
+          // image, and it was right about one: two stills of the same mark at two sizes are
+          // a repeat, and the way to stop a logo appearing twice is to draw it once.
           //
-          // What is left is the same white the launch window is painted, so the handover is
-          // a background that does not change, and a spinner for the cold start slow enough
-          // to need one.
-          return const Center(
-            child: SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
-            ),
+          // A mark that assembles is not the same object. The launch window hands over an
+          // icon on white, and what happens next is motion rather than a second portrait of
+          // it, so there is nothing for the eye to read as a repeat. It also gives the one
+          // thing the spinner could not: the wait now says whose app is being waited for.
+          //
+          // It leaves on its own clock, not on the gate's — see `splashHold`.
+          return AgoLogoMotion(
+            ready: splashIsFinished(),
+            onDone: () => splashHold.value = false,
+            semanticLabel: t.common_loadingPage,
           );
         },
       ),
