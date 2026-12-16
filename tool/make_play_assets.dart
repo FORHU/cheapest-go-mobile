@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 
 const _iconSrc = 'assets/images/airanggo_icon_src.png'; // 1024x1024, mark on white
-const _wordmark = 'assets/images/airanggo_wordmark.png'; // 534x173, transparent
+const _wordmark = 'assets/images/brand/airanggo-wordmark';
 
 // From lib/shared/theme/tokens/app_colors.dart — the same primary the app ships with.
 final _blue = img.ColorRgb8(0x25, 0x63, 0xEB);
@@ -24,8 +24,7 @@ img.Image _read(String path) {
   return image;
 }
 
-/// Reports what colours the wordmark actually uses, so a recolour is a decision and not a
-/// guess. Opaque pixels only — the file is mostly transparent.
+/// Reports the wordmark's opaque colours.
 void _describe(img.Image mark) {
   final counts = <int, int>{};
   for (final p in mark) {
@@ -41,16 +40,6 @@ void _describe(img.Image mark) {
         '${b.toRadixString(16).padLeft(2, '0')} x${e.value}';
   });
   stdout.writeln('wordmark opaque colours: ${parts.join(', ')}');
-}
-
-/// Keeps the shape, replaces the ink. Used to put the wordmark on a dark background without
-/// needing a second artwork file.
-img.Image _recolour(img.Image src, int r, int g, int b) {
-  final out = img.Image.from(src);
-  for (final p in out) {
-    p.setRgb(r, g, b);
-  }
-  return out;
 }
 
 /// Centres [mark] on [canvas], fitted to [maxW] x [maxH] without distortion.
@@ -97,11 +86,11 @@ void main(List<String> args) {
       width: 512, height: 512, interpolation: img.Interpolation.cubic);
   File('${outDir.path}/icon-512.png').writeAsBytesSync(img.encodePng(icon));
 
-  final mark = _read(_wordmark);
+  final mark = _read('$_wordmark-light.png');
   _describe(mark);
 
   File('${outDir.path}/feature-graphic-1024x500.png').writeAsBytesSync(
-      img.encodePng(_feature(mark: _recolour(mark, 255, 255, 255), dark: true)));
+      img.encodePng(_feature(mark: _read('$_wordmark-dark.png'), dark: true)));
   File('${outDir.path}/feature-graphic-light-1024x500.png')
       .writeAsBytesSync(img.encodePng(_feature(mark: mark, dark: false)));
 

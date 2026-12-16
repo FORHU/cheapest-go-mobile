@@ -24,7 +24,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cheapest_go_mobile/features/trips/lib/travel_documents.dart';
 import 'package:cheapest_go_mobile/features/trips/models/trip_booking.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
-import 'package:cheapest_go_mobile/shared/lib/env.dart';
+import 'package:cheapest_go_mobile/shared/components/storefront_wordmark.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/app_colors.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 import 'package:cheapest_go_mobile/shared/utils/money.dart';
@@ -83,50 +83,6 @@ _Tone _tone(BuildContext context, StatusTone tone) {
     };
 }
 
-/// The brand's wordmark as V2 draws it: the head light, the tail bold in the accent.
-class DocumentWordmark extends StatelessWidget {
-    const DocumentWordmark({super.key, this.height = 22});
-
-    final double height;
-
-    @override
-    Widget build(BuildContext context) {
-        // `CheapestGo` → `cheapest` + `Go`: the tail starts at the last capital.
-        final split = brandName.lastIndexOf(RegExp('[A-Z]'));
-        final head = split > 0 ? brandName.substring(0, split) : brandName;
-        final tail = split > 0 ? brandName.substring(split) : '';
-        final dark = _dark(context);
-        final size = height * 22 / 24;
-        return Semantics(
-            label: brandName,
-            child: ExcludeSemantics(
-                child: Text.rich(
-                    TextSpan(
-                        children: [
-                            TextSpan(
-                                text: head.toLowerCase(),
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w400,
-                                    letterSpacing: -0.3,
-                                    color: dark ? const Color(0xFFF1F5F9) : TwPalette.slate900,
-                                ),
-                            ),
-                            TextSpan(
-                                text: tail,
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.5,
-                                    color: dark ? TwPalette.blue400 : TwPalette.alabasterAccent,
-                                ),
-                            ),
-                        ],
-                    ),
-                    style: TextStyle(fontSize: size, height: 1),
-                ),
-            ),
-        );
-    }
-}
 
 class _StatusBadge extends StatelessWidget {
     const _StatusBadge({required this.label, required this.tone});
@@ -193,7 +149,7 @@ class DocumentShell extends StatelessWidget {
                                 Row(
                                     children: [
                                         const Expanded(
-                                            child: Align(alignment: Alignment.centerLeft, child: DocumentWordmark()),
+                                            child: Align(alignment: Alignment.centerLeft, child: StorefrontWordmark(height: 26)),
                                         ),
                                         const SizedBox(width: 16),
                                         _StatusBadge(label: status, tone: statusTone),
