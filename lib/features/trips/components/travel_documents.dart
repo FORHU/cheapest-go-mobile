@@ -19,6 +19,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:cheapest_go_mobile/features/trips/components/receipt_artwork.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:cheapest_go_mobile/features/trips/lib/travel_documents.dart';
@@ -115,6 +116,7 @@ class DocumentShell extends StatelessWidget {
         required this.children,
         this.reference,
         this.issued,
+        this.brand,
         super.key,
     });
 
@@ -126,6 +128,7 @@ class DocumentShell extends StatelessWidget {
 
     /// The document's own date line beside the reference, already worded.
     final String? issued;
+    final String? brand;
     final List<Widget> children;
 
     @override
@@ -148,8 +151,8 @@ class DocumentShell extends StatelessWidget {
                             children: [
                                 Row(
                                     children: [
-                                        const Expanded(
-                                            child: Align(alignment: Alignment.centerLeft, child: StorefrontWordmark(height: 26)),
+                                        Expanded(
+                                            child: Align(alignment: Alignment.centerLeft, child: StorefrontWordmark(height: 26, brand: brand)),
                                         ),
                                         const SizedBox(width: 16),
                                         _StatusBadge(label: status, tone: statusTone),
@@ -639,6 +642,7 @@ class PaymentReceipt extends StatelessWidget {
 
         return DocumentShell(
             title: flight != null ? t.documents_receipt_titleItinerary : t.documents_receipt_title,
+            brand: booking.sourceBrand,
             icon: LucideIcons.receipt,
             reference: number,
             issued: issuedOn == null ? null : t.documents_receipt_issuedOn(_date(issuedOn)),
@@ -789,6 +793,7 @@ class PaymentReceipt extends StatelessWidget {
                 Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                        ReceiptAirlineLogo(segment: s),
                         Text(
                             formatFlightNumber(s.airline, s.flightNumber),
                             style: const TextStyle(fontFamily: _mono, fontWeight: FontWeight.w600),
@@ -846,6 +851,7 @@ class PaymentReceipt extends StatelessWidget {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                    ReceiptHotelPhoto(hotel: b),
                     Text(b.propertyName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _title(context))),
                     if (b.roomName.isNotEmpty)
                         Text(b.roomName, style: TextStyle(fontSize: 12, color: _muted(context))),

@@ -19,6 +19,7 @@ import 'package:cheapest_go_mobile/features/trips/models/trip_booking.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/lib/env.dart';
 import 'package:cheapest_go_mobile/shared/components/storefront_wordmark.dart';
+import 'package:cheapest_go_mobile/features/trips/components/receipt_artwork.dart';
 import 'package:cheapest_go_mobile/shared/lib/http.dart';
 import 'package:cheapest_go_mobile/shared/lib/receipt_url.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
@@ -44,13 +45,12 @@ class _InvoiceViewState extends State<InvoiceView> {
     late final Future<TripBooking?> _load = findMyBooking(widget.bookingId);
     final _document = GlobalKey<PrintableDocumentState>();
 
-    bool get _isHotel => (widget.type ?? 'hotel') == 'hotel';
-
-    Future<Uint8List> _apiPdf() async {
+    Future<Uint8List> _apiPdf(TripBooking? booking) async {
+        final isFlight = booking == null ? widget.type == 'flight' : booking is FlightTripBooking;
         final uri = bookingReceiptUri(
             apiUrl: env.webApiUrl,
-            bookingId: widget.bookingId,
-            type: _isHotel ? ReceiptType.hotel : ReceiptType.flight,
+            bookingId: booking?.id ?? widget.bookingId,
+            type: isFlight ? ReceiptType.flight : ReceiptType.hotel,
         );
         final bytes = await HttpClientAdapter().getBytes(
             uri.toString(),
@@ -103,7 +103,7 @@ class _InvoiceViewState extends State<InvoiceView> {
                                 key: _document,
                                 child: _InvoiceReceipt(
                                     booking: snapshot.data!,
-                                    isHotel: _isHotel,
+                                    isHotel: snapshot.data is HotelStayBooking,
                                     customerEmail: widget.customerEmail,
                                 ),
                             );
@@ -114,7 +114,7 @@ class _InvoiceViewState extends State<InvoiceView> {
                                 DocumentActions(
                                     filename: pdfFilename('Receipt', 'INV-${shortId(widget.bookingId)}'),
                                     makePdf: () => _document.currentState!.toPdf(),
-                                    downloadPdf: _apiPdf,
+                                    downloadPdf: () => _apiPdf(snapshot.data),
                                 ),
                                 body,
                             ],
@@ -210,7 +210,7 @@ class _InvoiceReceipt extends StatelessWidget {
                                     child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                            const StorefrontWordmark(height: 28),
+                                            StorefrontWordmark(height: 28, brand: booking.sourceBrand),
                                             const SizedBox(height: 2),
                                             Text(t.invoice_yourTravelPartner, style: const TextStyle(fontSize: 12, color: TwPalette.slate400)),
                                         ],
@@ -263,6 +263,7 @@ class _InvoiceReceipt extends StatelessWidget {
                                 Text(t.invoice_bookingDetails.toUpperCase(), style: caps),
                                 const SizedBox(height: 12),
                                 if (isHotel && hotel != null) ...[
+                                    ReceiptHotelPhoto(hotel: hotel),
                                     Container(
                                         padding: const EdgeInsets.only(bottom: 8),
                                         decoration: ruled(),
@@ -318,9 +319,12 @@ class _InvoiceReceipt extends StatelessWidget {
                                             child: Row(
                                                 children: [
                                                     Expanded(
-                                                        child: Text(
-                                                            '${seg.airline} ${seg.flightNumber}',
-                                                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: body),
+                                                        child: Column(
+                                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                                            children: [
+                                                                ReceiptAirlineLogo(segment: seg),
+                                                                Text('${seg.airline} ${seg.flightNumber}', style: TextStyle(fontSize: 12, color: body)),
+                                                            ],
                                                         ),
                                                     ),
                                                     Expanded(
@@ -431,7 +435,7 @@ class _InvoiceReceipt extends StatelessWidget {
                             child: Text.rich(
                                 TextSpan(
                                     children: [
-                                        TextSpan(text: 'Thank you for booking with $brandName. For support, contact '),
+                                        TextSpan(text: 'Thank you for booking with ${storefrontName(booking.sourceBrand)}. For support, contact '),
                                         const TextSpan(text: 'crm@myfarebox.com', style: TextStyle(color: TwPalette.indigo500)),
                                     ],
                                 ),

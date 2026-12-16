@@ -11,7 +11,9 @@ library;
 
 /// A **Booking**, whichever kind.
 sealed class TripBooking {
-    const TripBooking();
+    const TripBooking({this.sourceBrand});
+
+    final String? sourceBrand;
 
     /// What the detail screen is addressed by. The row's id where there is one, because that
     /// is what a card links to; golf has no row id of its own and uses its reference.
@@ -39,6 +41,7 @@ sealed class TripBooking {
 
 class HotelStayBooking extends TripBooking {
     const HotelStayBooking({
+        super.sourceBrand,
         required this.id,
         required this.reference,
         required this.status,
@@ -185,6 +188,7 @@ class FlightPassenger {
 
 class FlightTripBooking extends TripBooking {
     const FlightTripBooking({
+        super.sourceBrand,
         required this.id,
         required this.reference,
         required this.pnr,
