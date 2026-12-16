@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cheapest_go_mobile/shared/components/airline_badge.dart';
 
 import 'package:cheapest_go_mobile/app/theme/app_theme.dart';
 import 'package:cheapest_go_mobile/features/trips/api/bookings_source.dart';
@@ -74,10 +75,12 @@ FlightTripBooking _flight({bool ticketed = false, String status = 'confirmed'}) 
 
 HotelStayBooking _hotel({String status = 'confirmed'}) => HotelStayBooking(
     id: 'h1a2b3c4-0000-4000-8000-000000000002',
+    sourceBrand: 'CheapestGo',
     reference: 'TGX-998877',
     bookingReference: 'CG-HT5678',
     status: status,
     propertyName: 'Lotte Hotel World Seoul, a very long property name to wrap on a phone',
+    propertyImage: 'https://cdn.worldota.net/t/1024x768/booked.jpg',
     roomName: 'Deluxe Twin, City View',
     checkIn: DateTime(2026, 12, 1),
     checkOut: DateTime(2026, 12, 4),
@@ -172,6 +175,7 @@ void main() {
             expect(find.text('DELA CRUZ/JUAN'), findsWidgets);
             expect(find.text('7C 2104'), findsOneWidget);
             expect(find.text('7C 2105'), findsOneWidget);
+            expect(tester.widgetList<AirlineBadge>(find.byType(AirlineBadge)).map((b) => b.code), ['7C', '7C']);
             // Two directions, so the legs are headed Outbound and Return.
             expect(find.text(_t.documents_receipt_outbound), findsOneWidget);
             expect(find.text(_t.documents_receipt_return), findsOneWidget);
@@ -185,6 +189,9 @@ void main() {
                 theme: AppTheme.dark,
             );
             expect(find.text(_t.documents_receipt_title), findsOneWidget);
+            expect(tester.widgetList<Image>(find.byType(Image)).any((image) => image.semanticLabel == 'CheapestGo'), isTrue);
+            expect(tester.widgetList<Image>(find.byType(Image)).any((image) =>
+                image.image is NetworkImage && (image.image as NetworkImage).url == 'https://cdn.worldota.net/t/640x400/booked.jpg'), isTrue);
             await _scrollThrough(tester);
             expect(find.text('CG-HT5678'), findsOneWidget);
         });
