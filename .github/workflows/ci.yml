@@ -50,10 +50,10 @@ jobs:
           repository: ${{ steps.pin.outputs.repo }}
           ref: ${{ steps.pin.outputs.commit }}
           path: .v2
-          # globals.css and the locale files are all the generator reads.
           sparse-checkout: |
             src/app/globals.css
             src/locales
+            public/images/brand
             package.json
           sparse-checkout-cone-mode: false
 
@@ -74,6 +74,9 @@ jobs:
       # Unconditional on purpose: a check that can skip is a check nobody can rely on.
       - name: Design tokens and copy match the pin
         run: dart run tools/sync_design.dart --check --v2 .v2
+
+      - name: Verify the bundled logos match the storefront
+        run: diff -r .v2/public/images/brand assets/images/brand
 
       - name: Validate FAOS Architecture
         run: dart run tools/validate_architecture.dart

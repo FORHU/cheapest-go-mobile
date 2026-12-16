@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
+import 'package:cheapest_go_mobile/shared/components/storefront_wordmark.dart';
 
 /// The AirangGo by SHOPRO signature from the v2 storefront.
 class AirangGoWordmark extends StatelessWidget {
@@ -18,11 +19,7 @@ class AirangGoWordmark extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text.rich(TextSpan(children: [
-              const TextSpan(text: 'airang'),
-              TextSpan(text: 'Go', style: TextStyle(fontWeight: FontWeight.w700,
-                  color: dark ? const Color(0xff60a5fa) : const Color(0xff2563eb))),
-            ]), style: TextStyle(color: foreground, fontSize: 22 * scale, letterSpacing: -0.3 * scale)),
+            StorefrontWordmark(height: 28 * scale, onDark: dark),
             SizedBox(width: 8 * scale),
             Text('by', style: TextStyle(color: foreground, fontSize: 12 * scale)),
             SizedBox(width: 6 * scale),
