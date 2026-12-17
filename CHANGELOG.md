@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.11.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.10.0...cheapest_go_mobile-v1.11.0) (2026-12-17)
+
+
+### Features
+
+* **airanggo:** draw the mark on in neon before it fills ([b83052e](https://github.com/FORHU/cheapest-go-mobile/commit/b83052e8693545483355946ef8f91bfa495dc12a))
+* **airanggo:** draw the mark on in neon before it fills ([1548afe](https://github.com/FORHU/cheapest-go-mobile/commit/1548afe95a2cdf12af56a8bc3a45350874a6b676))
+* **airanggo:** open on the mark assembling, and hand over without a cut ([9fe5ea3](https://github.com/FORHU/cheapest-go-mobile/commit/9fe5ea3a0ec17d47a56adc0cc8430d7520979923))
+
+
+### Bug Fixes
+
+* **airanggo:** stop shrinking the launcher icon twice ([3e955b5](https://github.com/FORHU/cheapest-go-mobile/commit/3e955b506fccaa5a7bcf207295d83d97f6c0d7da))
+
 ## [1.10.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.9.0...cheapest_go_mobile-v1.10.0) (2026-12-07)
 
 
