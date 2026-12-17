@@ -270,7 +270,8 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
             roomName: _room?.name,
             adults: tripSearchStore.adults,
             children: tripSearchStore.children,
-            expectedTotal: expected,
+            expectedTotal: offer.includesHotelFee ? null : expected,
+            expectedChargedTotal: offer.includesHotelFee ? expected : null,
         );
     }
 
@@ -740,17 +741,6 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                     ),
                 ],
 
-                if (price != null && price.serviceFee > 0) ...[
-                    const SizedBox(height: 14),
-                    _Notice(
-                        icon: Icons.receipt_long_rounded,
-                        message: t.mobile_checkout_stayPlusFee(
-                            formatMoney(price.total, price.currency),
-                            formatMoney(price.serviceFee, price.currency)),
-                        skin: skin,
-                    ),
-                ],
-
                 const SizedBox(height: 18),
                 Text(
                     t.checkout_paymentInfo,
@@ -999,17 +989,11 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                                 ),
                                             ),
                                             const SizedBox(height: 12),
-                                            if (price != null && nights > 0 && price.total > 0)
+                                            if (price != null && paid != null && nights > 0 && paid > 0)
                                                 _Line(
-                                                    label: '${formatMoney(price.total / nights, price.currency)}'
+                                                    label: '${formatMoney(paid / nights, price.currency)}'
                                                         ' × ${t.checkout_nightsCount(nights)}',
-                                                    value: formatMoney(price.total, price.currency),
-                                                    skin: skin,
-                                                ),
-                                            if (price != null && price.serviceFee > 0)
-                                                _Line(
-                                                    label: t.checkout_serviceFee,
-                                                    value: formatMoney(price.serviceFee, price.currency),
+                                                    value: formatMoney(paid, price.currency),
                                                     skin: skin,
                                                 ),
                                             const SizedBox(height: 12),

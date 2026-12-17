@@ -63,6 +63,7 @@ class Offer {
     required this.offerId,
     required this.nightlyRate,
     required this.stayTotal,
+    this.includesHotelFee = false,
     required this.currency,
     required this.boardName,
     required this.refundable,
@@ -77,7 +78,8 @@ class Offer {
   /// Per night, and for the whole stay. api-v2 sends both so nothing has to multiply a
   /// rounded nightly figure back up to learn what is billed.
   final int nightlyRate;
-  final int stayTotal;
+  final num stayTotal;
+  final bool includesHotelFee;
   final String currency;
 
   /// "Room only", "Bed & Breakfast" — named by api-v2, not mapped here.
@@ -98,6 +100,7 @@ class Offer {
         'offerId': offerId,
         'nightlyRate': nightlyRate,
         'stayTotal': stayTotal,
+        'includesHotelFee': includesHotelFee,
         'currency': currency,
         'boardName': boardName,
         'refundable': refundable,
@@ -109,7 +112,8 @@ class Offer {
   factory Offer.fromJson(Map<String, dynamic> json) => Offer(
         offerId: json['offerId'] as String,
         nightlyRate: (json['nightlyRate'] as num).toInt(),
-        stayTotal: (json['stayTotal'] as num).toInt(),
+        stayTotal: json['stayTotal'] as num,
+        includesHotelFee: json['includesHotelFee'] == true,
         currency: json['currency'] as String? ?? catalogCurrency,
         boardName: json['boardName'] as String? ?? 'Room only',
         refundable: json['refundable'] as bool? ?? false,

@@ -106,7 +106,7 @@ void main() {
     expect(find.text('CG-ABC12'), findsOneWidget);
     expect(find.text('Terminal 3 Garden Hotel'), findsWidgets);
     expect(find.text('Price breakdown'), findsOneWidget);
-    expect(find.text('Service fee'), findsOneWidget);
+    expect(find.text('Service fee'), findsNothing);
     // What Stripe took, from the intent — not a figure this screen worked out.
     expect(find.text('Total paid'), findsOneWidget);
     expect(find.text('₱13,200'), findsWidgets);
