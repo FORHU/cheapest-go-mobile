@@ -500,7 +500,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                             : t.checkout_continueToPayment
                         : _quote?.display == null
                             ? t.checkout_confirmingFinalPrice
-                            : t.checkout_payNow(formatMoney(
+                            : t.checkout_payNow(formatBookingAmount(
                                 _quote!.display!.chargedTotal,
                                 _quote!.display!.currency,
                             )),
@@ -685,7 +685,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                         // arithmetic on a price it is about to charge.
                                         price == null
                                             ? '—'
-                                            : formatMoney(price.chargedTotal, price.currency),
+                                            : formatBookingAmount(price.chargedTotal, price.currency),
                                         style: TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w700,
@@ -722,11 +722,11 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                         icon: change.up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
                         message: change.up
                             ? t.mobile_checkout_priceWentUp(
-                                formatMoney(change.previous, change.currency),
-                                formatMoney(change.current, change.currency))
+                                formatBookingAmount(change.previous, change.currency),
+                                formatBookingAmount(change.current, change.currency))
                             : t.mobile_checkout_priceCameDown(
-                                formatMoney(change.previous, change.currency),
-                                formatMoney(change.current, change.currency)),
+                                formatBookingAmount(change.previous, change.currency),
+                                formatBookingAmount(change.current, change.currency)),
                         skin: skin,
                     ),
                 ],
@@ -991,9 +991,9 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                             const SizedBox(height: 12),
                                             if (price != null && paid != null && nights > 0 && paid > 0)
                                                 _Line(
-                                                    label: '${formatMoney(paid / nights, price.currency)}'
+                                                    label: '${formatBookingAmount(paid / nights, price.currency)}'
                                                         ' × ${t.checkout_nightsCount(nights)}',
-                                                    value: formatMoney(paid, price.currency),
+                                                    value: formatBookingAmount(paid, price.currency),
                                                     skin: skin,
                                                 ),
                                             const SizedBox(height: 12),
@@ -1018,7 +1018,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                                     Text(
                                                         paid == null
                                                             ? '—'
-                                                            : formatMoney(paid, price?.currency ?? 'USD'),
+                                                            : formatBookingAmount(paid, price?.currency ?? 'USD'),
                                                         style: const TextStyle(
                                                             fontSize: 18,
                                                             fontWeight: FontWeight.w800,
