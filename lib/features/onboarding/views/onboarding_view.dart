@@ -146,9 +146,47 @@ class _OnboardingViewState extends State<OnboardingView> {
             children: [
               _Progress(step: _step, total: _stepCount, label: t.onboarding_step(_step + 1, _stepCount)),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: _step == 0 ? _buildPreferences(t) : _buildDetails(t),
+                // The step used to swap on the frame the button was pressed, which reads as
+                // the form flinching rather than as moving on: the fields under the finger
+                // become different fields with nothing in between to say so.
+                //
+                // Rising rather than sliding sideways, deliberately. A left/right pair would
+                // be the stronger idiom for a flow with a back button, but AnimatedSwitcher
+                // builds each child's transition once, when that child arrives, so the
+                // outgoing one leaves the way it came in — both halves travel the same way
+                // and cross. Getting that right means a PageView or the `animations`
+                // package; neither is worth restructuring a working form over, and up is
+                // honest about "next" without being wrong about "back".
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.04),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  // Both steps are full-height scrollers, so the default centring layout
+                  // would let the outgoing one drag the incoming one's alignment about
+                  // while they overlap. Pin both to the top instead.
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [...previous, ?current],
+                  ),
+                  child: SingleChildScrollView(
+                    // Without a key the switcher sees one unchanged child and does nothing;
+                    // the step number is the whole of what changed.
+                    key: ValueKey<int>(_step),
+                    padding: const EdgeInsets.all(24),
+                    child: _step == 0 ? _buildPreferences(t) : _buildDetails(t),
+                  ),
                 ),
               ),
             ],
@@ -395,10 +433,20 @@ class _Progress extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: (step + 1) / total,
-              minHeight: 6,
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            // Grown rather than jumped. A bar that snaps from half to full states the new
+            // position without ever showing the move, which is the one thing a progress bar
+            // is for; the travel is the information.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: (step + 1) / total),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 6,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ),
             ),
           ),
           const SizedBox(height: 8),

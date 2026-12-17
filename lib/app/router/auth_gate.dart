@@ -62,6 +62,7 @@ String? gateRedirect(
   required bool isAuthenticated,
   required OnboardingStatus onboarding,
   bool starting = false,
+  bool holding = false,
 }) {
   final path = Uri.parse(location).path;
 
@@ -71,6 +72,17 @@ String? gateRedirect(
   //    session is simply not back yet. Defaults to false so the rule can be asked about the
   //    four states that follow without a running app.
   if (starting) return path == splashPath ? null : splashPath;
+
+  // 0b. The app is ready but the splash has not finished playing itself out. Startup is the
+  //     only thing the other rules wait for, so without this the router takes the screen
+  //     away the frame readiness lands and the logo is cut off mid-flight on any start quick
+  //     enough to beat it — which a warm one always is.
+  //
+  //     It can only ever let the splash stay; it never sends anybody to it, and it is not
+  //     consulted for any other path. A hold left set by a bug therefore costs a screen
+  //     nobody is on rather than trapping a traveller on one, which is the failure this
+  //     whole file exists to avoid.
+  if (holding && path == splashPath) return null;
 
   // 1. No account: only the Open Screens, and sign-in is where everything else lands.
   if (!isAuthenticated) {
@@ -106,7 +118,38 @@ String? routerGateRedirect(String location) => gateRedirect(
       isAuthenticated: authStore.isAuthenticated,
       onboarding: onboardingStore.status,
       starting: !appStartup.ready,
+      holding: splashHold.value,
     );
+
+/// Set while the splash's own animation is still playing.
+///
+/// The gate's other answers are about the app; this one is about the screen. It is a
+/// [ValueNotifier] so the router can listen to it and re-ask the moment it clears — see
+/// `GateListenable` in the router.
+///
+/// Owned by the splash screen, which clears it on every way out: the animation finishing,
+/// the screen being disposed, and startup failing (where the screen shows a way to retry
+/// instead of a logo, and must not also be holding the door shut).
+///
+/// It starts held rather than being switched on when the splash mounts. Every launch begins
+/// on the splash — rule 0 sends it there before anything else has an opinion — so there is
+/// no window in which holding is wrong, and switching it on from `initState` would notify
+/// the router in the middle of building the very screen it is about, which Flutter refuses.
+final ValueNotifier<bool> splashHold = ValueNotifier<bool>(true);
+
+/// Whether the gate is finished with the splash — the app has started, and the account's
+/// onboarding answer has arrived.
+///
+/// Asked without the hold, because the hold is this question's own answer and including it
+/// would make the splash the reason to stay on the splash.
+bool splashIsFinished() =>
+    gateRedirect(
+      splashPath,
+      isAuthenticated: authStore.isAuthenticated,
+      onboarding: onboardingStore.status,
+      starting: !appStartup.ready,
+    ) !=
+    null;
 
 /// Shown only while the onboarding status is unknown — the moment between a session being
 /// restored and the server answering what it owes.
