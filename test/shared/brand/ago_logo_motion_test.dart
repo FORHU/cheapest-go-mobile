@@ -16,18 +16,17 @@ void main() {
         ),
       );
 
-  /// The whole mark's opacity, which is what the exit fades.
-  double fade(WidgetTester tester) => tester
-      .widgetList<Opacity>(find.byType(Opacity))
-      .first
-      .opacity;
+  /// The whole mark's opacity, which is what the exit fades. The outermost [Opacity] in the
+  /// tree is the exit's; the ones inside it belong to individual letters.
+  double fade(WidgetTester tester) =>
+      tester.widgetList<Opacity>(find.byType(Opacity)).first.opacity;
 
   testWidgets('holds while the app is still loading', (tester) async {
     var done = false;
     await tester.pumpWidget(host(ready: false, onDone: () => done = true));
 
-    // Well past the intro and the hold.
-    await tester.pump(const Duration(milliseconds: 2000));
+    // Well past the draw and the floor alike.
+    await tester.pump(const Duration(milliseconds: 7000));
     expect(done, isFalse, reason: 'nothing is ready, so there is nothing to hand over to');
     expect(fade(tester), 1.0, reason: 'it should not be fading out');
 
@@ -35,27 +34,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('does not cut the intro short when the app is ready immediately', (tester) async {
+  testWidgets('stays its full five seconds even when the app is ready at once', (tester) async {
+    // The reason the floor exists. A warm start resolves in a few hundred milliseconds, and
+    // without this the mark would be taken away a fifth of the way through drawing itself.
     var done = false;
     await tester.pumpWidget(host(ready: true, onDone: () => done = true));
 
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(done, isFalse, reason: 'still assembling');
+    await tester.pump(const Duration(milliseconds: 3400));
+    expect(done, isFalse, reason: 'drawn, but the floor has not elapsed');
+    expect(fade(tester), 1.0, reason: 'and so it has not begun to leave either');
 
-    // Intro 1320ms + 250ms hold + 900ms exit.
-    await tester.pump(const Duration(milliseconds: 500)); // 1400: intro done, holding
-    expect(done, isFalse, reason: 'the hold has not elapsed');
-
-    await tester.pump(const Duration(milliseconds: 200)); // 1600: settled, exit starts
-    await tester.pump(const Duration(milliseconds: 900)); // exit runs out
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(done, isTrue, reason: 'assembled, held, and flown away');
+    await tester.pump(const Duration(milliseconds: 1700)); // past the 5s floor, exit running
+    await tester.pump(const Duration(milliseconds: 1000)); // past the 900ms exit
+    expect(done, isTrue, reason: 'drawn, held its floor, and flown away');
   });
 
-  testWidgets('leaves once the app becomes ready mid-hold', (tester) async {
+  testWidgets('leaves once the app becomes ready after the floor', (tester) async {
     var done = false;
     await tester.pumpWidget(host(ready: false, onDone: () => done = true));
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 5100));
     expect(done, isFalse);
 
     await tester.pumpWidget(host(ready: true, onDone: () => done = true));
@@ -75,6 +72,8 @@ void main() {
   });
 
   testWidgets('with animations off it is simply there, and leaves when ready', (tester) async {
+    // No floor either: the floor exists to protect an animation, and with none to protect
+    // it would just be the app being slow on purpose.
     var done = false;
     await tester.pumpWidget(host(ready: false, onDone: () => done = true, calm: true));
     await tester.pump();
@@ -83,6 +82,6 @@ void main() {
     await tester.pumpWidget(host(ready: true, onDone: () => done = true, calm: true));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1000));
-    expect(done, isTrue, reason: 'no intro to wait for, so readiness is the only gate');
+    expect(done, isTrue, reason: 'no draw to wait for, so readiness is the only gate');
   });
 }
