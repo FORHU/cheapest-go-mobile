@@ -26,6 +26,7 @@ dependencies:
   pdf: ^3.13.1
   file_picker: ^13.4.1
   cached_network_image: ^4.1.1
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
@@ -84,11 +85,18 @@ flutter:
         - asset: assets/fonts/JetBrainsMono-500.ttf
           weight: 500
 
-# The AirangGo launcher icon, generated from assets/images/airanggo_mark.png.
+# The AirangGo launcher icon. Both images below are generated — do not edit them by hand:
 #
-# The source is 229x203 with a transparent background, so it is padded to square and laid on
-# white first (tool/make_icon.dart): the mark's "A" is black, which disappears against a dark
-# launcher background, and a non-square source would be stretched to fit.
+#   dart run tool/make_icon.dart && dart run flutter_launcher_icons
+#
+# make_icon.dart trims assets/images/airanggo_mark.png to its ink, then sizes it so the mark
+# lands exactly on the two thirds of the adaptive layer Android actually shows, allowing for
+# the 16% inset this tool writes into ic_launcher.xml. Both steps matter: the supplied mark
+# carries its own wide margin, and the inset used to multiply with a scale factor here and
+# leave the icon at 42% of the layer. See the comments in that file before changing either.
+#
+# It writes the Android 12 splash icon from the same mark, so the launch window cannot be
+# left showing the previous one.
 flutter_launcher_icons:
   android: true
   ios: false
