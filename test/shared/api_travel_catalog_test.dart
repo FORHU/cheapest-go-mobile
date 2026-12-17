@@ -277,7 +277,7 @@ void main() {
         client: streamingSearch((request) async {
           if (request.url.path.contains('/api/v2/hotels/property/h-live-01')) {
             expect(request.url.queryParameters, {
-              'checkIn': '2027-01-12', 'checkOut': '2027-01-15', 'adults': '2', 'children': '1',
+              'checkIn': '2027-01-12', 'checkOut': '2027-01-15', 'adults': '2', 'children': '1', 'currency': 'KRW',
             });
             final responseBody = {
               'content': {
@@ -292,6 +292,10 @@ void main() {
               'reviews': {'rating': '9.25', 'reviews_count': 409},
               'rooms': soldOut ? [] : [
                 {
+                  'rates': [{
+                    'offerId': 'suite-rate', 'price': 16000, 'stayTotal': 48000, 'currency': 'USD',
+                    'retail': {'nightly': 18700, 'total': 56100, 'currency': 'KRW'},
+                  }],
                   'offerId': 'room-suite-01',
                   'roomName': 'Presidential Suite',
                   'boardCode': 'Breakfast Included',
@@ -320,7 +324,10 @@ void main() {
       expect(detailed.reviews, 409);
       expect(detailed.description, 'A luxury stay in the heart of BGC.');
       expect(detailed.rooms.first.name, 'Presidential Suite');
-      expect(detailed.fromRate, 16000);
+      expect(detailed.fromRate, 18700);
+      expect(detailed.rooms.first.offers.first.stayTotal, 56100);
+      expect(detailed.rooms.first.offers.first.includesHotelFee, isTrue);
+      expect(detailed.currency, 'KRW');
       soldOut = true;
       final refreshed = await fetchStay();
       expect(refreshed!.rooms, isEmpty);

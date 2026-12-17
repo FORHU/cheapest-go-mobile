@@ -38,7 +38,7 @@ void main() {
   // does not link to one and the surface is dormant — kept, with its tests, per ADR-0001.
   testWidgets('airport hub → hotel → checkout → trips', (tester) async {
     final before = bookingsStore.all.length;
-    final api = FakeCheckoutApi();
+    final api = FakeCheckoutApi(prebook: prebookBody(serviceFee: 1200.75));
     final gateway = FakePaymentGateway();
     checkoutApi = api;
     paymentGateway = gateway;
@@ -82,8 +82,8 @@ void main() {
 
     // Payment. The figure on the card is api-v2's own, fee included.
     expect(find.text('Payment Details'), findsOneWidget);
-    expect(find.text('₱13,200'), findsWidgets);
-    await tester.tap(find.text('Pay ₱13,200'));
+    expect(find.text('₱13,200.75'), findsWidgets);
+    await tester.tap(find.text('Pay ₱13,200.75'));
     await tester.pumpAndSettle();
 
     // Prebooked, charged, then booked — and in that order: a room is never reserved before
@@ -92,7 +92,7 @@ void main() {
     expect(gateway.presented, isTrue);
     // The figure on the card is api-v2's, fee included, and the stay total under it.
     expect(api.sent['createPayment']!['amount'], 12000);
-    expect(api.sent['createPayment']!['displayedTotal'], 13200);
+    expect(api.sent['createPayment']!['displayedTotal'], 13200.75);
     // The guest travels with create-payment too, so api-v2 can finish the booking from
     // Stripe's event alone if this app dies between paying and confirming.
     expect(api.sent['createPayment']!['name'], 'Juan Dela Cruz');
@@ -106,10 +106,10 @@ void main() {
     expect(find.text('CG-ABC12'), findsOneWidget);
     expect(find.text('Terminal 3 Garden Hotel'), findsWidgets);
     expect(find.text('Price breakdown'), findsOneWidget);
-    expect(find.text('Service fee'), findsOneWidget);
+    expect(find.text('Service fee'), findsNothing);
     // What Stripe took, from the intent — not a figure this screen worked out.
     expect(find.text('Total paid'), findsOneWidget);
-    expect(find.text('₱13,200'), findsWidgets);
+    expect(find.text('₱13,200.75'), findsWidgets);
     expect(find.text('Plan another trip'), findsOneWidget);
 
     // #41 wrote the stay into the local store here so Trips would show it. #42 pointed Trips
