@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:cheapest_go_mobile/shared/lib/env.dart' show brandCurrency;
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -214,7 +215,7 @@ class ApiTravelCatalog implements TravelCatalog {
       'cityName': ?at?.canonicalCity,
       'districtName': ?at?.districtName,
       if (at?.searchRung == 'city' && at?.districtName == null) 'cityScope': expand ? 'nearby' : 'city',
-      'currency': 'PHP',
+      'currency': brandCurrency,
     };
 
     final snapshot = jsonEncode(body);
@@ -545,7 +546,7 @@ class ApiTravelCatalog implements TravelCatalog {
 
     try {
       final res = await _client.get(
-        '/api/v2/hotels/property/${Uri.encodeComponent(id)}?checkIn=${_formatDate(inDate)}&checkOut=${_formatDate(outDate)}&adults=${adults ?? 2}&children=$children',
+        '/api/v2/hotels/property/${Uri.encodeComponent(id)}?checkIn=${_formatDate(inDate)}&checkOut=${_formatDate(outDate)}&adults=${adults ?? 2}&children=$children&currency=$brandCurrency',
         options: _supplierTimeout,
       );
 
@@ -761,6 +762,9 @@ class ApiTravelCatalog implements TravelCatalog {
   /// figure as a nightly rate put a two-night total on the results card under a `/박` label and
   /// made [Hotel.fromRate] twice what any room costs (#74).
   static int _nightlyRate(Map<String, dynamic> room, {required int nights, required int fallback}) {
+    final retail = room['retail'] as Map?;
+    final nightly = retail?['nightly'] as num?;
+    if (nightly != null) return nightly.round();
     final total = (room['price'] as num?)?.toDouble();
     if (total == null) return fallback;
     return (nights > 1 ? total / nights : total).round();
@@ -822,7 +826,8 @@ class ApiTravelCatalog implements TravelCatalog {
       tags.add(refundableTag);
     }
 
-    final price = (item['price'] as num?)?.round() ?? 0;
+    final retail = item['retail'] as Map?;
+    final price = (retail?['nightly'] as num? ?? item['price'] as num?)?.round() ?? 0;
     // How many nights the room prices below cover. Stated on the hotel, so it has to be read
     // here and handed down rather than looked for on each room (#74).
     final nights = (item['nights'] as num?)?.toInt() ?? 1;
@@ -883,7 +888,7 @@ class ApiTravelCatalog implements TravelCatalog {
       rooms: rooms,
       // The supplier's own, not the one the search asked for: the QA catalog answers in USD
       // whatever `currency` the request carried, and a price is only a price with its symbol.
-      currency: item['currency']?.toString().toUpperCase() ?? catalogCurrency,
+      currency: (retail?['currency'] ?? item['currency'])?.toString().toUpperCase() ?? catalogCurrency,
       // Only when it arrives: the card prints this and nothing it worked out itself.
       anchorDistanceKm: (item['distanceKm'] as num?)?.toDouble(),
       badge: badge,
@@ -988,14 +993,16 @@ List<Offer> _parseOffers(Map<String, dynamic> room) {
     final offerId = raw['offerId']?.toString();
     if (offerId == null || offerId.isEmpty) continue;
 
-    final nightly = (raw['price'] as num?)?.round();
+    final retail = raw['retail'] as Map?;
+    final nightly = (retail?['nightly'] as num? ?? raw['price'] as num?)?.round();
     if (nightly == null) continue;
 
     offers.add(Offer(
       offerId: offerId,
       nightlyRate: nightly,
-      stayTotal: (raw['stayTotal'] as num?)?.round() ?? nightly,
-      currency: raw['currency']?.toString().toUpperCase() ?? catalogCurrency,
+      stayTotal: (retail?['total'] ?? raw['stayTotal']) as num? ?? nightly,
+      includesHotelFee: retail != null,
+      currency: (retail?['currency'] ?? raw['currency'])?.toString().toUpperCase() ?? catalogCurrency,
       boardName: raw['boardName']?.toString() ?? raw['boardCode']?.toString() ?? 'Room only',
       refundable: raw['refundable'] == true,
       cancellationDeadline: DateTime.tryParse(raw['cancellationDeadline']?.toString() ?? ''),

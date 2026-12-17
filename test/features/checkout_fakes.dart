@@ -80,6 +80,7 @@ class FakeCheckoutApi extends CheckoutApi {
         int? adults,
         int? children,
         num? expectedTotal,
+        num? expectedChargedTotal,
     }) async {
         calls.add('prebook:$offerId');
         if (prebookError != null) throw prebookError!;
@@ -88,6 +89,7 @@ class FakeCheckoutApi extends CheckoutApi {
             'roomName': roomName,
             'adults': adults,
             'expectedTotal': expectedTotal,
+            'expectedChargedTotal': expectedChargedTotal,
         };
         return PrebookQuote.fromJson(_prebook);
     }

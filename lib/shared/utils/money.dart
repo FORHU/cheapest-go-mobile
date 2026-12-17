@@ -14,3 +14,10 @@ String formatMoney(num amount, String currency) => NumberFormat.simpleCurrency(
         name: currency.toUpperCase(),
         decimalDigits: 0,
     ).format(amount);
+
+/// A hotel checkout amount keeps every minor unit the guest agrees to pay.
+String formatBookingAmount(num amount, String currency) => NumberFormat.simpleCurrency(
+        locale: 'en_US',
+        name: currency.toUpperCase(),
+        decimalDigits: amount == amount.truncate() ? 0 : null,
+    ).format(amount);

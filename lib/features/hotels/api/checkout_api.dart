@@ -329,6 +329,7 @@ class CheckoutApi {
         int? adults,
         int? children,
         num? expectedTotal,
+        num? expectedChargedTotal,
     }) async {
         final res = await _client.post(
             '/api/v2/hotels/prebook',
@@ -338,6 +339,7 @@ class CheckoutApi {
                 'roomName': ?roomName,
                 'adults': ?adults,
                 'children': ?children,
+                'expectedChargedTotal': ?expectedChargedTotal,
                 if (expectedTotal != null && expectedTotal > 0) 'expectedTotal': expectedTotal,
             },
             options: _open,
