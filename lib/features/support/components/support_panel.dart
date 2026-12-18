@@ -131,6 +131,15 @@ class _SupportPanelState extends State<SupportPanel> {
         final messages = _store.messages;
         final reference = _store.conversation?.reference;
         final availability = _store.availability;
+        final c = _store.conversation;
+        final read = messages.where((m) => m.senderType == 'agent').lastOrNull;
+        if (read != null && c != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+              _store.markRead(c.id, read.id);
+            }
+          });
+        }
         final resolved = _store.resolved;
         final composing = !resolved && !_store.checkingOnOpen;
         final reopen = availability != null && !availability.humanAvailable
@@ -173,6 +182,21 @@ class _SupportPanelState extends State<SupportPanel> {
                     controller: _scroll,
                     padding: EdgeInsets.symmetric(horizontal: TwSpace.of(4), vertical: TwSpace.of(3)),
                     children: [
+                      if (availability?.humanAvailable == true && availability?.hoursToday != null)
+                        Text(t.support_caseHours(availability!.hoursToday!), style: _text(TwText.xs, tone.heading)),
+                      if (composing && c != null && messages.any((m) => !m.pending && (m.senderType == 'guest' || m.senderType == 'customer')))
+                        Card(child: Padding(padding: const EdgeInsets.all(12), child: Semantics(liveRegion: true, child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(c.hasOwner ? (c.ownerName != null ? t.support_caseOwner(c.ownerName!) : t.support_caseTeam) : t.support_caseReceived,
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Text(switch(c.waitingOn) { 'hotel' => t.support_caseHotel, 'payment' => t.support_casePayment,
+                              'traveler' => t.support_caseTraveler, _ => t.support_caseSaved }),
+                            if (c.nextUpdateAt != null) Text(t.support_caseNext(
+                              '${MaterialLocalizations.of(context).formatMediumDate(c.nextUpdateAt!.toLocal())} '
+                              '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(c.nextUpdateAt!.toLocal()))}')),
+                            if (!c.hasOwner && availability?.typicalMinutes != null) Text(t.support_caseTypical(availability!.typicalMinutes.toString())),
+                          ])))),
+                      if (c?.refundIssued == true) Text(t.support_caseRefund),
                       if (composing && messages.isEmpty && _answer == null)
                         _QuickQuestions(tone: tone, onPick: (q) => _pick(q, t)),
                       if (composing && _answer != null)
@@ -234,7 +258,8 @@ class _SupportPanelState extends State<SupportPanel> {
                           Expanded(child: Semantics(liveRegion: true, child: Text(t.support_resolved, style: _text(TwText.sm, tone.heading)))),
                         ]),
                         SizedBox(height: TwSpace.of(2)),
-                        FilledButton(
+                        FilledButton(onPressed: () { _store.followUp(); _box.requestFocus(); }, child: Text(t.support_caseFollow)),
+                        TextButton(
                           onPressed: _store.sending || _store.attaching ? null : () {
                             setState(() => _answer = null);
                             _store.startNew();

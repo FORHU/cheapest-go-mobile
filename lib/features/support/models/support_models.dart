@@ -12,6 +12,7 @@ class SupportConversation {
     required this.locale,
     required this.createdAt,
     required this.updatedAt,
+    this.hasOwner = false, this.ownerName, this.waitingOn = 'team', this.nextUpdateAt, this.refundIssued = false,
   });
 
   final String id;
@@ -22,6 +23,11 @@ class SupportConversation {
   final String locale;
   final String createdAt;
   final String updatedAt;
+  final bool hasOwner;
+  final String? ownerName;
+  final String waitingOn;
+  final DateTime? nextUpdateAt;
+  final bool refundIssued;
 
   factory SupportConversation.fromJson(Map<String, dynamic> json) => SupportConversation(
         id: json['id'].toString(),
@@ -29,6 +35,9 @@ class SupportConversation {
         status: (json['status'] ?? '').toString(),
         locale: (json['locale'] ?? '').toString(),
         createdAt: (json['createdAt'] ?? '').toString(),
+        hasOwner: json['hasOwner'] == true, ownerName: json['ownerName'] as String?,
+        waitingOn: json['waitingOn'] as String? ?? 'team', nextUpdateAt: DateTime.tryParse(json['nextUpdateAt']?.toString() ?? ''),
+        refundIssued: json['refundIssued'] == true,
         updatedAt: (json['updatedAt'] ?? '').toString(),
       );
 }
@@ -145,17 +154,20 @@ class SupportOpening {
 
 /// Whether a person can be reached right now, and when they next can.
 class SupportAvailability {
-  const SupportAvailability({required this.humanAvailable, this.attachments = false, this.nextOpening});
+  const SupportAvailability({required this.humanAvailable, this.attachments = false, this.nextOpening, this.hoursToday, this.typicalMinutes});
 
   final bool humanAvailable;
 
   /// Whether a bucket is configured at all; false hides the paperclip.
   final bool attachments;
   final SupportOpening? nextOpening;
+  final String? hoursToday;
+  final int? typicalMinutes;
 
   factory SupportAvailability.fromJson(Map<String, dynamic> json) => SupportAvailability(
         humanAvailable: json['humanAvailable'] == true,
         attachments: json['attachments'] == true,
+        hoursToday: json['hoursToday'] as String?, typicalMinutes: json['typicalMinutes'] as int?,
         nextOpening: SupportOpening.fromJson(json['nextOpening']),
       );
 }

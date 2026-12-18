@@ -80,7 +80,22 @@ class SupportChatStore extends ChangeNotifier {
   bool enabled = false;
 
   bool checkingOnOpen = false;
-  bool get resolved => conversation?.status == 'resolved';
+  String? _followId;
+  String? _seen;
+  bool get following => _followId != null && conversation?.id == _followId && conversation?.status == 'resolved';
+  bool get resolved => conversation?.status == 'resolved' && !following;
+
+  void followUp() {
+    if (!resolved || sending || attaching) return;
+    _followId = conversation!.id;
+    _notify();
+  }
+
+  Future<void> markRead(String id, String message) async {
+    if (!panelOpen || id != conversation?.id || _seen == message) return;
+    _seen = message;
+    try { await _api.markRead(id, message); } catch (_) { if (_seen == message) _seen = null; }
+  }
   String? _draftAfter;
   int _readVersion = 0;
   // A refresh in flight, and whether another was asked for meanwhile.
@@ -113,6 +128,8 @@ class SupportChatStore extends ChangeNotifier {
     staged = const [];
     sending = failed = attaching = false;
     checkingOnOpen = false;
+    _followId = null;
+    _seen = null;
     _draftAfter = null;
     _draft = null;
     if (value) unawaited(_loadAvailability());
@@ -226,6 +243,7 @@ class SupportChatStore extends ChangeNotifier {
 
   void startNew() {
     if (!resolved || sending || attaching) return;
+    _followId = null;
     _draftAfter = conversation!.id;
     ++_readVersion;
     _stream.stop();
@@ -267,9 +285,12 @@ class SupportChatStore extends ChangeNotifier {
     try {
       final conversation = await _conversationForWriting();
       if (session != _session || _disposed) return false;
-      final message = await _api.send(conversation.id, text, [for (final f in files) f.id]);
+      final ids = [for (final f in files) f.id];
+      final follow = following;
+      final message = follow ? await _api.followUp(conversation.id, text, ids) : await _api.send(conversation.id, text, ids);
       if (session != _session || _disposed || conversation.id != _state.conversation?.id) return false;
       _state = _state.confirmedSend(clientId, message);
+      if (follow) unawaited(refresh());
       // Only once bound to a message; a failed send leaves them staged to retry.
       staged = const [];
       return true;

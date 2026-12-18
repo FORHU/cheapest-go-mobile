@@ -241,6 +241,11 @@
       "to": {}
     }
   },
+  "@destinations_metaDescription": {
+    "placeholders": {
+      "place": {}
+    }
+  },
   "@destinations_metaTitle": {
     "placeholders": {
       "place": {}
@@ -766,6 +771,32 @@
       }
     }
   },
+  "@oauth_allow": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@oauth_consentSubtitle": {
+    "placeholders": {
+      "partner": {},
+      "brand": {}
+    }
+  },
+  "@oauth_consentTitle": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@oauth_noPassword": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@oauth_onceOnly": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
   "@onboarding_step": {
     "placeholders": {
       "current": {},
@@ -1236,6 +1267,26 @@
   "@search_validation_selectField": {
     "placeholders": {
       "field": {}
+    }
+  },
+  "@support_caseHours": {
+    "placeholders": {
+      "hours": {}
+    }
+  },
+  "@support_caseNext": {
+    "placeholders": {
+      "when": {}
+    }
+  },
+  "@support_caseOwner": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "@support_caseTypical": {
+    "placeholders": {
+      "minutes": {}
     }
   },
   "@support_reference": {
@@ -2016,6 +2067,7 @@
   "deals_subtitlePersonalized": "Low fares departing from {city}",
   "deals_todaysBest": "Today's Best Hotel Deals",
   "destinations_hotelsAvailableFor": "Hotels available for {from} — {to}",
+  "destinations_metaDescription": "Compare hotel prices in {place} and find a stay that fits your dates and budget.",
   "destinations_metaTitle": "Hotels in {place}",
   "destinations_plural": "Destinations",
   "destinations_singular": "Destination",
@@ -3224,6 +3276,24 @@
   "nav_signOut": "Sign out",
   "nav_support": "Support",
   "nav_trips": "Trips",
+  "oauth_allow": "Continue to {partner}",
+  "oauth_consentMetaTitle": "Approve sign-in",
+  "oauth_consentPitch": "One account. Sign in once, and use it on the sites we work with.",
+  "oauth_consentSubtitle": "{partner} wants to use your {brand} account to sign you in.",
+  "oauth_consentTitle": "Continue to {partner}",
+  "oauth_continuing": "Connecting…",
+  "oauth_deny": "Cancel",
+  "oauth_failed": "That could not be completed. Please try again.",
+  "oauth_goHome": "Go to the homepage",
+  "oauth_invalidSubtitle": "This page opens during sign-in from a partner site. There is no request waiting right now.",
+  "oauth_invalidTitle": "Nothing to approve",
+  "oauth_noPassword": "{partner} never sees your password, and you can disconnect them at any time.",
+  "oauth_onceOnly": "You will only be asked this once for {partner}.",
+  "oauth_scopeEmail": "Your email address",
+  "oauth_scopeOpenid": "That you have an account, so they can recognise you next time",
+  "oauth_scopeProfile": "Your name and profile photo",
+  "oauth_signedInAs": "Signed in as",
+  "oauth_willShare": "This will share:",
   "onboarding_birthDate": "Date of birth",
   "onboarding_birthDateFormat": "Use the format YYYY-MM-DD",
   "onboarding_birthDateFuture": "Date of birth cannot be in the future",
@@ -3630,6 +3700,7 @@
   "search_nights": "{count, plural, one {# night} other {# nights}}",
   "search_noAirportsMatch": "No airports match “{query}”",
   "search_oneWay": "One-way",
+  "search_openInteractiveMap": "Explore interactive map",
   "search_popularAirports": "Popular airports",
   "search_prose_firstOpenDay": "the first open day",
   "search_prose_forPlayers": ", for ",
@@ -3722,11 +3793,30 @@
   "seo_faq_q2": "Can I book both flights and hotels on AirangGo?",
   "seo_faq_q3": "Is AirangGo free to use?",
   "seo_faq_q4": "What currencies does AirangGo support?",
-  "seo_homeDescription": "Discover the best travel deals globally. Plan your flights and hotels easily, save money, and start exploring the world.",
-  "seo_homeTitle": "Discover and Book Your Next Global Journey",
+  "seo_flightsDescription": "Choose your airports and travel dates to compare airfares and find the cheapest flights for your route.",
+  "seo_flightsTitle": "Compare cheap flights",
+  "seo_homeDescription": "Compare hotel rates and airfares side by side. Find the cheapest hotels and flights available for your travel dates, then book your trip.",
+  "seo_homeTitle": "Compare Cheap Hotels and Flights",
+  "seo_legalDescription": "Read our booking terms, privacy policy, cookie policy, and refund and cancellation rules.",
+  "seo_legalTitle": "Legal and booking policies",
   "seo_orgDescription": "AirangGo is a modern travel booking platform helping travelers find the cheapest flights and hotels worldwide.",
+  "seo_staysDescription": "Search by destination and dates to find the cheapest hotels available for your stay. Compare room types and nightly rates before you book.",
+  "seo_staysTitle": "Compare cheap hotels",
   "support_attach": "Attach a file",
   "support_automated": "Help Centre · automated",
+  "support_caseFollow": "Follow up on this request",
+  "support_caseHotel": "We’re waiting for the hotel. You don’t need to do anything.",
+  "support_caseHours": "Support hours today: {hours}",
+  "support_caseMissing": "This conversation could not be opened. Sign in with the account that sent the request.",
+  "support_caseNext": "Next update by {when}",
+  "support_caseOwner": "{name} from Support is handling your request.",
+  "support_casePayment": "We’re waiting for the payment provider. You don’t need to do anything.",
+  "support_caseReceived": "Request received",
+  "support_caseRefund": "A refund linked to this request was issued. Banks usually post it within 5–10 business days.",
+  "support_caseSaved": "Your message is saved. You can close this chat and come back here for the reply.",
+  "support_caseTeam": "A support team member is handling your request.",
+  "support_caseTraveler": "Your reply is needed. Please see the team’s message below.",
+  "support_caseTypical": "Recent first replies usually arrived within {minutes} min.",
   "support_close": "Close support chat",
   "support_empty": "Send us a message and someone will answer.",
   "support_fileExpired": "no longer stored",
