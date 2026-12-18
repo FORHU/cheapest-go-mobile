@@ -72,8 +72,18 @@ class _FakeApi extends SupportApi {
         return SupportMessage(id: 'm${sent.length}', senderType: 'guest', body: body, createdAt: '2026-01-01T00:00:0${sent.length}Z');
     }
 
+    final read = <String>[];
     @override
-    Future<SupportAttachment> upload(String conversationId, String fileName, List<int> bytes) async {
+    Future<void> markRead(String id, String messageId) async { read.add(messageId); }
+    @override
+    Future<SupportMessage> followUp(String id, String body, List<String> files) async {
+        final message = await send(id, body, files);
+        transcript = SupportTranscript(_chat, [_reply, message]);
+        return message;
+    }
+
+    @override
+    Future<SupportAttachment> upload(String conversationId, String fileName, List<int> bytes, {bool followUp = false}) async {
         uploadedTo.add(conversationId);
         uploaded.add(fileName);
         return SupportAttachment(id: 'f${uploaded.length}', fileName: fileName);
@@ -374,6 +384,26 @@ void main() {
                 expect(api.streams.length, greaterThan(1));
             });
         }
+
+        testWidgets('following up keeps the transcript and original booking reference', (tester) async {
+            final api = _FakeApi(transcript: const SupportTranscript(_resolved, [_reply]));
+            final store = _store(api)..setEnabled(true);
+            addTearDown(store.dispose);
+            await _pump(tester, store);
+            await tester.tap(find.byKey(const ValueKey('support-launcher')));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(_t.support_caseFollow));
+            await tester.pumpAndSettle();
+            expect(api.sentTo, isEmpty);
+            expect(find.text(_reply.body), findsOneWidget);
+            await tester.enterText(find.byType(TextField), 'Same booking');
+            await tester.pump();
+            await tester.tap(find.byTooltip(_t.support_send));
+            await tester.pumpAndSettle();
+            expect(api.sentTo, ['c1']);
+            expect(api.opened, 0);
+            expect(find.text(_t.support_caseReceived), findsOneWidget);
+        });
 
         testWidgets('a resolution during send keeps the unsent text for the new chat', (tester) async {
             final api = _FakeApi(transcript: const SupportTranscript(_chat, [_reply]))..resolveOnSend = true;
