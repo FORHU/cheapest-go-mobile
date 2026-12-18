@@ -132,6 +132,11 @@ class _SupportPanelState extends State<SupportPanel> {
         final reference = _store.conversation?.reference;
         final availability = _store.availability;
         final c = _store.conversation;
+        final received = c != null && !_store.resolved &&
+            messages.any((m) => !m.pending && (m.senderType == 'guest' || m.senderType == 'customer'));
+        final owner = received
+            ? (c.hasOwner ? (c.ownerName != null ? t.support_caseOwner(c.ownerName!) : t.support_caseTeam) : t.support_caseReceived)
+            : null;
         final read = messages.where((m) => m.senderType == 'agent').lastOrNull;
         if (read != null && c != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -159,7 +164,7 @@ class _SupportPanelState extends State<SupportPanel> {
             ),
             child: Column(
               children: [
-                _Header(tone: tone, reference: reference, onClose: _store.close),
+                _Header(tone: tone, reference: reference, owner: owner, onClose: _store.close),
                 if (composing && reopen != null)
                   // Said before they write: someone messaging at 2am should know when an answer
                   // is coming rather than watching an empty chat.
@@ -184,11 +189,9 @@ class _SupportPanelState extends State<SupportPanel> {
                     children: [
                       if (availability?.humanAvailable == true && availability?.hoursToday != null)
                         Text(t.support_caseHours(availability!.hoursToday!), style: _text(TwText.xs, tone.heading)),
-                      if (composing && c != null && messages.any((m) => !m.pending && (m.senderType == 'guest' || m.senderType == 'customer')))
+                      if (composing && received)
                         Card(child: Padding(padding: const EdgeInsets.all(12), child: Semantics(liveRegion: true, child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(c.hasOwner ? (c.ownerName != null ? t.support_caseOwner(c.ownerName!) : t.support_caseTeam) : t.support_caseReceived,
-                              style: const TextStyle(fontWeight: FontWeight.bold)),
                             Text(switch(c.waitingOn) { 'hotel' => t.support_caseHotel, 'payment' => t.support_casePayment,
                               'traveler' => t.support_caseTraveler, _ => t.support_caseSaved }),
                             if (c.nextUpdateAt != null) Text(t.support_caseNext(
@@ -297,10 +300,11 @@ class _SupportPanelState extends State<SupportPanel> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.tone, required this.reference, required this.onClose});
+  const _Header({required this.tone, required this.reference, required this.owner, required this.onClose});
 
   final _Tone tone;
   final String? reference;
+  final String? owner;
   final VoidCallback onClose;
 
   @override
@@ -317,6 +321,7 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(t.support_title, style: _text(TwText.sm, tone.heading, weight: FontWeight.w600)),
+                if (owner != null) Semantics(liveRegion: true, child: Text(owner!, style: _text(TwText.xs, tone.heading))),
                 // The Chat Reference: what a customer quotes when they write in about the chat.
                 if (reference != null && reference!.isNotEmpty)
                   Text(t.support_reference(reference!), style: _text(TwText.xs, tone.muted)),
