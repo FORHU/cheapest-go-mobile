@@ -57,10 +57,18 @@ class SupportApi {
         body: attachmentIds.isEmpty ? {'body': body} : {'body': body, 'attachmentIds': attachmentIds},
       )));
 
+  Future<SupportMessage> followUp(String id, String body, List<String> files) async =>
+      SupportMessage.fromJson(_data(await _http.post('$_base/conversation/$id/messages',
+        body: {'body': body, 'followUp': true, if (files.isNotEmpty) 'attachmentIds': files})));
+
+  Future<void> markRead(String id, String messageId) async {
+    await _http.post('$_base/conversation/$id/read', body: {'messageId': messageId});
+  }
+
   /// One file, before the message that will carry it. The answer names it by id.
-  Future<SupportAttachment> upload(String conversationId, String fileName, List<int> bytes) async =>
+  Future<SupportAttachment> upload(String conversationId, String fileName, List<int> bytes, {bool followUp = false}) async =>
       SupportAttachment.fromJson(_data(await _http.postFile(
-        '$_base/conversation/$conversationId/attachments',
+        '$_base/conversation/$conversationId/attachments${followUp ? '?followUp=1' : ''}',
         field: 'file',
         bytes: bytes,
         fileName: fileName,
