@@ -83,7 +83,7 @@ class _FakeApi extends SupportApi {
     }
 
     @override
-    Future<SupportAttachment> upload(String conversationId, String fileName, List<int> bytes) async {
+    Future<SupportAttachment> upload(String conversationId, String fileName, List<int> bytes, {bool followUp = false}) async {
         uploadedTo.add(conversationId);
         uploaded.add(fileName);
         return SupportAttachment(id: 'f${uploaded.length}', fileName: fileName);

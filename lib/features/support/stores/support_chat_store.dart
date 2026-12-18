@@ -290,7 +290,7 @@ class SupportChatStore extends ChangeNotifier {
       final message = follow ? await _api.followUp(conversation.id, text, ids) : await _api.send(conversation.id, text, ids);
       if (session != _session || _disposed || conversation.id != _state.conversation?.id) return false;
       _state = _state.confirmedSend(clientId, message);
-      if (follow) unawaited(refresh());
+      if (follow) { _followId = null; unawaited(refresh()); }
       // Only once bound to a message; a failed send leaves them staged to retry.
       staged = const [];
       return true;
@@ -321,7 +321,7 @@ class SupportChatStore extends ChangeNotifier {
       if (file == null || session != _session || _disposed || resolved || selectedFor != _state.conversation?.id) return;
       final conversation = await _conversationForWriting();
       if (session != _session || _disposed) return;
-      final stored = await _api.upload(conversation.id, file.name, file.bytes);
+      final stored = await _api.upload(conversation.id, file.name, file.bytes, followUp: following);
       if (session != _session || _disposed || conversation.id != _state.conversation?.id) return;
       staged = [...staged, stored];
     } catch (error) {

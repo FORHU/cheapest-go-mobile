@@ -66,9 +66,9 @@ class SupportApi {
   }
 
   /// One file, before the message that will carry it. The answer names it by id.
-  Future<SupportAttachment> upload(String conversationId, String fileName, List<int> bytes) async =>
+  Future<SupportAttachment> upload(String conversationId, String fileName, List<int> bytes, {bool followUp = false}) async =>
       SupportAttachment.fromJson(_data(await _http.postFile(
-        '$_base/conversation/$conversationId/attachments',
+        '$_base/conversation/$conversationId/attachments${followUp ? '?followUp=1' : ''}',
         field: 'file',
         bytes: bytes,
         fileName: fileName,
