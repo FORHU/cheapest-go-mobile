@@ -16,10 +16,17 @@ String newRequestId() {
 class ClientEvents {
   bool enabled = false;
   DateTime _next = DateTime.fromMillisecondsSinceEpoch(0);
+  /// Reports a failure, subject to three gates: whether reporting is on at all, one event
+  /// every five seconds so a crash loop cannot flood, and the sample rate.
+  ///
+  /// `nextInt(100)` rather than `nextDouble()`: it makes both ends exact. At 100 the test is
+  /// `>= 100` against a value of at most 99, so nothing is dropped; at 0 it is `>= 0`, so
+  /// nothing is sent. A float comparison is right in the middle and wrong at the edges, which
+  /// are the two settings anyone actually reaches for.
   void report(String kind, [String? id]) {
     if (!enabled ||
         DateTime.now().isBefore(_next) ||
-        _random.nextDouble() >= .1) {
+        _random.nextInt(100) >= kClientEventSamplePercent) {
       return;
     }
     _next = DateTime.now().add(const Duration(seconds: 5));
