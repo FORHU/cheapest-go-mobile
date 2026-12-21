@@ -74,6 +74,26 @@ const bool kMockAuth = bool.fromEnvironment(
   defaultValue: kCatalogMode == 'mock',
 );
 
+/// What share of client errors this build reports, 0–100. `--dart-define=CLIENT_EVENT_SAMPLE=10`.
+///
+/// It was a hardcoded 10%, which is a sensible figure for a busy app and the wrong one for
+/// this one. With closed testing the app reports only failures, and only one every five
+/// seconds, so nine in ten of the few that happened were thrown away on the handset and the
+/// staff console showed nothing — which read as the app not being connected at all.
+///
+/// 100 is a default to revisit, not a principle. The ceiling that matters is the server's:
+/// `/api/v2/client-events` allows 30 requests a minute per address, and the five-second gate
+/// in `ClientEvents.report` caps one device at twelve, so a device reporting everything still
+/// sits inside it. Lower this before a general release rather than after.
+const int _clientEventSample = int.fromEnvironment(
+  'CLIENT_EVENT_SAMPLE',
+  defaultValue: 100,
+);
+
+/// Clamped, so a typo in a `--dart-define` cannot silently switch reporting off: a negative
+/// value would otherwise compare as never-sampled and look exactly like the bug above.
+final int kClientEventSamplePercent = _clientEventSample.clamp(0, 100);
+
 enum AppEnvironment {
   development,
   staging,

@@ -32,4 +32,12 @@ void main() {
       expect(response.body, 'unchanged');
     },
   );
+
+  // The sample rate is a build-time constant, so a test cannot vary it. What it can pin is
+  // that the default is a rate which reports, rather than the 10% that made real failures
+  // on real handsets invisible in the staff console.
+  test('reports every failure by default, and the rate stays in range', () {
+    expect(kClientEventSamplePercent, 100);
+    expect(kClientEventSamplePercent, inInclusiveRange(0, 100));
+  });
 }
