@@ -203,6 +203,7 @@ class _FlightCheckoutViewState extends State<FlightCheckoutView> {
         phone: lead.phone.trim(),
         phoneCode: _phoneCode,
         passengers: [for (final p in _passengers) p.toBooking(lead)],
+        locale: Localizations.localeOf(context).languageCode,
       );
       if (!mounted) return;
       setState(() {

@@ -92,6 +92,7 @@ class FlightsApi {
     required String phone,
     required String phoneCode,
     required List<Map<String, Object?>> passengers,
+    String? locale,
   }) async {
     final res = await _client.post(
       '/api/v2/flights/book',
@@ -103,6 +104,9 @@ class FlightsApi {
         // Stable per attempt, so a retry after a dropped answer cannot hold a second card.
         'idempotencyKey': 'flight-$offerId-$email-$displayCurrency',
         'passengers': passengers,
+        // The language the traveller reads, so the booking email can be written in it — as
+        // app-v2's checkout sends it since Dec 11.
+        'locale': ?locale,
       },
     );
     final body = res is Map<String, dynamic> ? res : const <String, dynamic>{};
