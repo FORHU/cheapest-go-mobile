@@ -4,14 +4,19 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:cheapest_go_mobile/features/home/api/featured_stays_api.dart';
 import 'package:cheapest_go_mobile/features/home/components/stage_chrome.dart';
 import 'package:cheapest_go_mobile/features/home/components/step_parts.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
+import 'package:cheapest_go_mobile/shared/lib/env.dart' show brandCurrency;
 import 'package:cheapest_go_mobile/shared/search/destinations_api.dart';
+import 'package:cheapest_go_mobile/shared/search/popular_airports.dart';
 import 'package:cheapest_go_mobile/shared/search/recent_destinations.dart';
 import 'package:cheapest_go_mobile/shared/stores/trip_search_store.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_scale.dart';
+import 'package:cheapest_go_mobile/shared/utils/currency.dart';
+import 'package:cheapest_go_mobile/shared/utils/money.dart';
 
 /// V2's landing search, one question at a time. See #38 and `step-search.tsx`.
 ///
@@ -63,21 +68,25 @@ const _maxListHeight = 272.0;
 const _picks = [
   (
     city: 'Seoul',
+    countryCode: 'KR',
     country: 'South Korea',
     image: 'assets/images/destinations/seoul.webp',
   ),
   (
     city: 'Tokyo',
+    countryCode: 'JP',
     country: 'Japan',
     image: 'assets/images/destinations/tokyo.webp',
   ),
   (
     city: 'Bali',
+    countryCode: 'ID',
     country: 'Indonesia',
     image: 'assets/images/destinations/bali.webp',
   ),
   (
     city: 'Oklahoma City',
+    countryCode: 'US',
     country: 'United States',
     image: 'assets/images/destinations/downtown-dusk.webp',
   ),
@@ -121,6 +130,10 @@ class _StepSearchState extends State<StepSearch>
   List<DestinationSuggestion> _recent = const [];
   List<DestinationSuggestion> _trending = const [];
 
+  /// The promoted "from" price on each tile, by city, where api-v2 has one. See
+  /// [_loadTilePrices].
+  Map<String, ({num price, String currency})> _tilePrices = const {};
+
   /// Theirs first, then everyone else's, and nowhere twice.
   ///
   /// Seeded with the tiles below so a chip reading "Seoul" never sits directly above a
@@ -161,6 +174,59 @@ class _StepSearchState extends State<StepSearch>
     WidgetsBinding.instance.addObserver(this);
     _queryFocus.addListener(_revealPanel);
     _loadQuickPicks();
+    if (widget.mode == StepMode.stays) _loadTilePrices();
+  }
+
+  /// V2's tiles carry "from ₩98,000" where a promoted stay is there. Asked once per tile, in
+  /// parallel, and each tile keeps its plain caption if its price does not come.
+  Future<void> _loadTilePrices() async {
+    final found = await Future.wait([
+      for (final pick in _picks) featuredStaysApi.fromPrice(pick.city, pick.countryCode),
+    ]);
+    if (!mounted) return;
+    setState(() => _tilePrices = {
+      for (var i = 0; i < _picks.length; i++)
+        _picks[i].city: ?found[i],
+    });
+  }
+
+  bool _homeSet = false;
+
+  /// A flight leaves from the traveller's home airport unless they say otherwise, as V2's
+  /// `homeAirport(locale)` sets it: Seoul in Korean, Tokyo in Japanese, Manila otherwise.
+  /// Set once, on the first build that has a locale, so a later change of mind stands.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_homeSet || widget.mode != StepMode.flights) return;
+    _homeSet = true;
+    _origin = homeAirportFor(Localizations.localeOf(context).languageCode);
+  }
+
+  /// The answer this step already holds, written back into the field on arrival, so a step
+  /// returned to (or the origin set from the home airport) reads as answered.
+  void _showAnswer() {
+    final answer = switch (_step) {
+      _StepId.where => _place,
+      _StepId.from => _origin,
+      _StepId.to => _destination,
+      _ => null,
+    };
+    _query.text = answer?.name ?? '';
+  }
+
+  /// What the list under the field shows: what was typed for, or, on an empty airport field,
+  /// V2's popular airports, without whichever one the other end of the flight already is.
+  List<DestinationSuggestion> get _listed {
+    if (_options.isNotEmpty) return _options;
+    if ((_step == _StepId.from || _step == _StepId.to) && _query.text.trim().isEmpty) {
+      final other = _step == _StepId.from ? _destination?.iata : _origin?.iata;
+      return [
+        for (final a in kPopularAirports)
+          if (a.iata != other) a,
+      ].take(_maxOptions).toList();
+    }
+    return const [];
   }
 
   /// What to offer before anything is typed.
@@ -331,7 +397,7 @@ class _StepSearchState extends State<StepSearch>
     if (_index < _flow.length - 1) {
       setState(() {
         _index++;
-        _query.clear();
+        _showAnswer();
         _options = const [];
         _optionsQuery = '';
         _searched = false;
@@ -514,7 +580,13 @@ class _StepSearchState extends State<StepSearch>
               GlassPill(
                 label: t.search_steps_back,
                 icon: Icons.arrow_back_rounded,
-                onPressed: () => setState(() => _index--),
+                onPressed: () => setState(() {
+                  _index--;
+                  _showAnswer();
+                  _options = const [];
+                  _optionsQuery = '';
+                  _searched = false;
+                }),
               ),
             // On a place step this action lives at the end of the search field instead,
             // beside the thing it acts on (#85). Back stays here either way: it undoes the
@@ -718,7 +790,7 @@ class _StepSearchState extends State<StepSearch>
                     onSubmitted: (_) => _next(),
                     onChanged: (v) => _onTyped(v, airports: airports),
                   ),
-                  if (_options.isNotEmpty)
+                  if (_listed.isNotEmpty)
                     ConstrainedBox(
                       constraints: const BoxConstraints(
                         maxHeight: _maxListHeight,
@@ -726,7 +798,7 @@ class _StepSearchState extends State<StepSearch>
                       child: ListView.builder(
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
-                        itemCount: _options.length,
+                        itemCount: _listed.length,
                         itemBuilder: (_, i) => Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -735,8 +807,8 @@ class _StepSearchState extends State<StepSearch>
                               height: 1,
                             ),
                             PlaceRow(
-                              option: _options[i],
-                              onTap: () => _pick(_options[i]),
+                              option: _listed[i],
+                              onTap: () => _pick(_listed[i]),
                             ),
                           ],
                         ),
@@ -812,7 +884,7 @@ class _StepSearchState extends State<StepSearch>
               SizedBox(height: TwSpace.of(2)),
               // V2's `pickTile` sets the destination outright and marks the field
               // as untyped — see `_pickCity`, which the chips above share.
-              _PickGrid(onPick: _pickCity),
+              _PickGrid(onPick: _pickCity, prices: _tilePrices),
             ],
           ],
         );
@@ -988,10 +1060,19 @@ class _TrailStep extends StatelessWidget {
 }
 
 /// The four promoted places, two up.
+String _fromPrice(({num price, String currency}) p) {
+  final shown = exchangeRates.convertForDisplay(p.price, p.currency, brandCurrency);
+  return formatMoney(shown.amount, shown.currency);
+}
+
 class _PickGrid extends StatelessWidget {
-  const _PickGrid({required this.onPick});
+  const _PickGrid({required this.onPick, this.prices = const {}});
 
   final ValueChanged<String> onPick;
+
+  /// Promoted prices by city. Shown in the brand's currency where the rates are live, and in
+  /// the price's own otherwise, as every other converted price in the app is.
+  final Map<String, ({num price, String currency})> prices;
 
   @override
   Widget build(BuildContext context) {
@@ -1045,6 +1126,14 @@ class _PickGrid extends StatelessWidget {
                             color: Colors.white70,
                           ),
                         ),
+                        if (prices[pick.city] case final p?)
+                          Text(
+                            AppLocalizations.of(context)!.landing_journey_strip_from(_fromPrice(p)),
+                            style: TextStyle(
+                              fontSize: TwText.xs.size,
+                              color: Colors.white70,
+                            ),
+                          ),
                       ],
                     ),
                   ),
