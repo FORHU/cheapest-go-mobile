@@ -10,6 +10,8 @@ import 'package:cheapest_go_mobile/features/hotels/components/stay_map_card.dart
 import 'package:cheapest_go_mobile/features/hotels/components/stay_status.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_top_bar.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
+import 'package:cheapest_go_mobile/shared/recommendations/recommendation_requests.dart';
+import 'package:cheapest_go_mobile/shared/recommendations/recommendations_strip.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_overlay.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
@@ -345,6 +347,36 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                     // V2 credits the Philippine area boundaries api-v2 places
                                     // stays with, as their licence asks, under PH results.
                                     creditPhAreas: tripSearchStore.destination?.countryCode.toUpperCase() == 'PH',
+                                    // V2's "Picked for your trip", above the list, once the
+                                    // stays are in: not while they stream, or every arriving
+                                    // stay would ask again.
+                                    recommendations: waitingForPrices || widget.hotelId != null ||
+                                            state == StayAvailability.checking
+                                        ? null
+                                        : hotelSearchRequest(
+                                            destination: s.destinationLabel,
+                                            countryCode: s.destination?.countryCode,
+                                            checkIn: s.checkIn,
+                                            checkOut: s.checkOut,
+                                            adults: s.adults,
+                                            children: s.children,
+                                            currency: currency,
+                                            locale: Localizations.localeOf(context).languageCode,
+                                            stays: [
+                                                for (final h in _pricedStays)
+                                                    if (_inDisplayCurrency(h, currency) case final price?)
+                                                        (
+                                                            id: h.id,
+                                                            name: h.name,
+                                                            price: price,
+                                                            currency: currency,
+                                                            stars: null,
+                                                            rating: h.score > 0 ? h.score : null,
+                                                            area: h.area,
+                                                        ),
+                                            ],
+                                        ),
+                                    onRecommendedStay: (id) => context.push('/hotel/${Uri.encodeComponent(id)}'),
                                 ),
                         ),
 
@@ -470,16 +502,32 @@ class _HotelResultsViewState extends State<HotelResultsView> {
     /// `/hotels/<id>` landed on the router's not-found page, and nothing caught it because
     /// no test followed a result card through to the property.
     void _openStay(Hotel hotel) => context.push('/hotel/${Uri.encodeComponent(hotel.id)}');
+
+    /// A stay's nightly price in the currency on show, or null while it cannot be: own prices
+    /// go to the recommender only in the trip's currency, as V2 sends them.
+    num? _inDisplayCurrency(Hotel h, String currency) {
+        final shown = exchangeRates.convertForDisplay(h.fromRate, h.currency, currency);
+        return shown.currency == currency.toUpperCase() ? shown.amount : null;
+    }
 }
 
 /// The count, the handle that puts the cards away, and the cards themselves.
 class _StayList extends StatelessWidget {
-    const _StayList({required this.hotels, required this.currency, required this.onView, this.creditPhAreas = false});
+    const _StayList({
+        required this.hotels,
+        required this.currency,
+        required this.onView,
+        this.creditPhAreas = false,
+        this.recommendations,
+        this.onRecommendedStay,
+    });
 
     final List<Hotel> hotels;
     final String currency;
     final ValueChanged<Hotel> onView;
     final bool creditPhAreas;
+    final Map<String, dynamic>? recommendations;
+    final ValueChanged<String>? onRecommendedStay;
 
     @override
     Widget build(BuildContext context) {
@@ -490,9 +538,17 @@ class _StayList extends StatelessWidget {
             child: ListView.separated(
                 // Clear of the toolbar floating above it.
                 padding: const EdgeInsets.fromLTRB(16, 150, 16, 24),
-                itemCount: hotels.length + (creditPhAreas && hotels.isNotEmpty ? 1 : 0),
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (context, i) {
+                itemCount: 1 + hotels.length + (creditPhAreas && hotels.isNotEmpty ? 1 : 0),
+                separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 0 : 12),
+                itemBuilder: (context, index) {
+                    if (index == 0) {
+                        return RecommendationsStrip(
+                            request: recommendations,
+                            onHotel: onRecommendedStay,
+                            padding: const EdgeInsets.only(bottom: 16),
+                        );
+                    }
+                    final i = index - 1;
                     if (i == hotels.length) return const PhAreasCredit();
                     final card = StayListCard(
                         hotel: hotels[i],

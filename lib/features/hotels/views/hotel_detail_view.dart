@@ -6,6 +6,8 @@ import 'package:cheapest_go_mobile/features/hotels/components/nearby_explorer.da
 import 'package:cheapest_go_mobile/features/hotels/components/property_description.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/property_faq.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/property_hero.dart';
+import 'package:cheapest_go_mobile/shared/recommendations/recommendation_requests.dart';
+import 'package:cheapest_go_mobile/shared/recommendations/recommendations_strip.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/room_selection.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
 import 'package:cheapest_go_mobile/features/hotels/lib/checkout_route.dart';
@@ -181,6 +183,22 @@ class _HotelDetailViewState extends State<HotelDetailView> {
                                 checkOutTime: hotel.checkOutTime,
                                 facilities: [...hotel.amenities, ...hotel.groupAmenities],
                                 importantInfo: hotel.importantInfo,
+                            ),
+                            // V2's "Picked for your trip" under the FAQ: what else the trip
+                            // needs, a flight there included, and never another hotel.
+                            RecommendationsStrip(
+                                request: _loading
+                                    ? null
+                                    : propertyRequest(
+                                        city: hotel.area,
+                                        checkIn: tripSearchStore.checkIn,
+                                        checkOut: tripSearchStore.checkOut,
+                                        adults: tripSearchStore.adults,
+                                        children: tripSearchStore.children,
+                                        currency: currency,
+                                        locale: Localizations.localeOf(context).languageCode,
+                                    ),
+                                padding: const EdgeInsets.fromLTRB(20, 40, 20, 0),
                             ),
                             // V2's order: the rooms, then what is around them, then what guests
                             // said. The explorer removes itself where the endpoint has
