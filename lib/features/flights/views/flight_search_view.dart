@@ -17,8 +17,6 @@ import 'package:cheapest_go_mobile/features/flights/lib/flight_utils.dart';
 import 'package:cheapest_go_mobile/features/flights/models/flight_fare.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
-import 'package:cheapest_go_mobile/shared/recommendations/recommendation_requests.dart';
-import 'package:cheapest_go_mobile/shared/recommendations/recommendations_strip.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_overlay.dart';
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
 import 'package:cheapest_go_mobile/shared/stores/ui_store.dart';
@@ -228,43 +226,6 @@ class _FlightSearchViewState extends State<FlightSearchView> {
   String get _shownCurrency {
     final fare = _offers.isEmpty ? 'USD' : _offers.first.price.currency;
     return exchangeRates.convertForDisplay(1, fare, _userCurrency).currency;
-  }
-
-  // ── Recommendations ──
-
-  /// The flight page's request, as V2's `flightSearchRequest` builds it: the cheapest ten fares
-  /// that can be priced in the currency on show.
-  Map<String, dynamic>? _recommendationsRequest() {
-    String? iata(String place) {
-      final code = RegExp(r'\(([A-Z]{3})\)\s*$').firstMatch(place)?[1];
-      return code ?? (RegExp(r'^[A-Z]{3}$').hasMatch(place.trim()) ? place.trim() : null);
-    }
-
-    return flightSearchRequest(
-      destinationCity: placeCity(_query.destination),
-      destinationIata: iata(_query.destination),
-      originIata: iata(_query.origin),
-      departDate: DateTime.tryParse(_query.departure),
-      returnDate: _query.returnDate == null ? null : DateTime.tryParse(_query.returnDate!),
-      adults: _query.adults,
-      children: _query.children,
-      currency: _userCurrency,
-      locale: Localizations.localeOf(context).languageCode,
-      fares: [
-        for (final o in _offers)
-          if (o.segments.isNotEmpty)
-            if (exchangeRates.convertForDisplay(o.price.total, o.price.currency, _userCurrency) case final shown
-                when shown.currency == _userCurrency.toUpperCase())
-              (
-                offerId: o.offerId,
-                carrier: o.segments.first.airlineName.isNotEmpty ? o.segments.first.airlineName : o.segments.first.airline,
-                total: shown.amount,
-                stops: o.totalStops,
-                durationMinutes: o.totalDuration,
-                departAt: o.segments.first.departure?.time ?? '',
-              ),
-      ],
-    );
   }
 
   // ── Selecting a fare ──
@@ -532,17 +493,6 @@ class _FlightSearchViewState extends State<FlightSearchView> {
         style: TextStyle(fontSize: 11, color: dark ? Colors.white54 : TwPalette.slate500),
       ),
       const SizedBox(height: 16),
-      // V2's "Picked for your trip", above the fares once they are in. Our own fares picked
-      // here go through the same select as a card, which re-checks the fare first.
-      if (_status == _Status.success && filtered.isNotEmpty)
-        RecommendationsStrip(
-          request: _recommendationsRequest(),
-          onFlight: (offerId) {
-            final offer = _offers.where((o) => o.offerId == offerId).firstOrNull;
-            if (offer != null && _checking == null) _select(offer);
-          },
-          padding: const EdgeInsets.only(bottom: 16),
-        ),
       if (_status == _Status.slow) ...[
         FlightNotice(icon: null, title: 'Still searching…', body: t.flights_results_slowHint, spinning: true),
         const SizedBox(height: 16),
