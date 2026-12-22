@@ -37,7 +37,6 @@ import 'package:cheapest_go_mobile/features/home/views/home_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/booking_status_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/hotel_checkout_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/hotel_detail_view.dart';
-import 'package:cheapest_go_mobile/features/hotels/views/deals_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/destination_landing_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/hotel_results_view.dart';
 import 'package:cheapest_go_mobile/features/about/views/about_view.dart';
@@ -134,9 +133,7 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
           return Scaffold(body: HotelResultsView(key: ValueKey(params['hotelId']),
             hotelId: params['hotelId'], hotelName: params['destination']));
         }),
-        // V2's discovery pages: today's promoted stays, and a place's stays by its slug, as the
-        // web's own links name them.
-        GoRoute(path: '/deals', builder: (_, _) => const DealsView()),
+        // V2's destination pages: a place's stays by its slug, as the web's own links name it.
         GoRoute(
           path: '/destinations/:slug',
           builder: (_, state) => DestinationLandingView(slug: state.pathParameters['slug'] ?? ''),
