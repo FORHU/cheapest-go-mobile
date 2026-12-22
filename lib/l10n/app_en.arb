@@ -649,6 +649,16 @@
       "distance": {}
     }
   },
+  "@mobile_account_alertCreated": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "@mobile_account_resetSent": {
+    "placeholders": {
+      "email": {}
+    }
+  },
   "@mobile_account_themeMode": {
     "placeholders": {
       "mode": {}
@@ -3119,18 +3129,23 @@
   "map_viewOnGoogleMaps": "View on Google Maps →",
   "mobile_a11y_addOne": "Add one {label}",
   "mobile_a11y_removeOne": "Remove one {label}",
+  "mobile_account_alertCreated": "Created {date}",
   "mobile_account_appTheme": "App Theme",
+  "mobile_account_changePassword": "Change Password",
   "mobile_account_createAccount": "Create account",
   "mobile_account_guestTitle": "Traveller account",
   "mobile_account_helpLegal": "HELP & LEGAL",
   "mobile_account_logOut": "Log Out",
   "mobile_account_member": "MEMBER",
   "mobile_account_preferences": "PREFERENCES",
+  "mobile_account_preferencesSaved": "Saved!",
   "mobile_account_resetDemo": "Reset demo data",
   "mobile_account_resetDemoBody": "Bookings made on this phone and saved stays will be removed.",
   "mobile_account_resetDemoConfirm": "Reset demo data?",
   "mobile_account_resetDemoDone": "Demo data reset",
   "mobile_account_resetDemoHint": "Removes test bookings and saved stays; keeps the sample past trips.",
+  "mobile_account_resetSent": "Reset link sent to {email}",
+  "mobile_account_savePreferences": "Save Preferences",
   "mobile_account_savedTrips": "SAVED TRIPS",
   "mobile_account_screenTitle": "Profile & account",
   "mobile_account_signInPrompt": "Sign in to hold rates and manage your bookings",

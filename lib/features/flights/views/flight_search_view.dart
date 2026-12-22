@@ -9,6 +9,7 @@ import 'package:cheapest_go_mobile/features/flights/components/flight_card.dart'
 import 'package:cheapest_go_mobile/features/flights/components/flight_chrome.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_filters_sheet.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_status.dart';
+import 'package:cheapest_go_mobile/features/flights/components/price_alert_button.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_top_bar.dart';
 import 'package:cheapest_go_mobile/features/flights/components/trip_sheet.dart';
 import 'package:cheapest_go_mobile/features/flights/lib/filter_offers.dart';
@@ -19,6 +20,7 @@ import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_overlay.dart';
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
+import 'package:cheapest_go_mobile/shared/saved/saved_trips_store.dart';
 import 'package:cheapest_go_mobile/shared/stores/ui_store.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 import 'package:cheapest_go_mobile/shared/utils/currency.dart';
@@ -79,6 +81,8 @@ class _FlightSearchViewState extends State<FlightSearchView> {
     exchangeRates.addListener(_redraw);
     uiSettingsStore.addListener(_onSettings);
     exchangeRates.refresh();
+    // The bookmark on each card reads the account's shortlist, so it is asked for once here.
+    if (!savedTripsStore.loaded) savedTripsStore.refresh();
     _search();
   }
 
@@ -482,10 +486,34 @@ class _FlightSearchViewState extends State<FlightSearchView> {
   ) {
     final dark = skin == FlightSkin.dark;
     final shown = filtered.take(_visible).toList();
+    // api-v2 watches a route by its airport codes, so the button is offered only when both
+    // ends resolved to one — the URL can carry "Seoul (ICN)", which it would refuse.
+    final alertOrigin = resolveIata(_query.origin);
+    final alertDestination = resolveIata(_query.destination);
+    final canAlert = RegExp(r'^[A-Z]{3}$').hasMatch(alertOrigin ?? '') &&
+        RegExp(r'^[A-Z]{3}$').hasMatch(alertDestination ?? '');
     return [
-      Text(
-        t.flights_results_flightsTo(placeCity(_query.destination)),
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: skin.title),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Text(
+              t.flights_results_flightsTo(placeCity(_query.destination)),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: skin.title),
+            ),
+          ),
+          // Beside the heading, as V2 places it: start or stop watching this route's fare.
+          if (canAlert) ...[
+            const SizedBox(width: 8),
+            PriceAlertButton(
+              origin: alertOrigin!,
+              destination: alertDestination!,
+              adults: _query.adults,
+              cabin: _query.cabin,
+              dark: dark,
+            ),
+          ],
+        ],
       ),
       const SizedBox(height: 2),
       Text(
