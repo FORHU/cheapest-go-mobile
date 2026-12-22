@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:cheapest_go_mobile/features/trips/api/booking_actions.dart';
+import 'package:cheapest_go_mobile/features/trips/api/booking_cancel.dart';
 import 'package:cheapest_go_mobile/features/trips/api/bookings_source.dart';
 import 'package:cheapest_go_mobile/features/trips/components/booking_card.dart';
+import 'package:cheapest_go_mobile/features/trips/components/cancel_sheets.dart';
 import 'package:cheapest_go_mobile/features/trips/components/travel_documents.dart';
 import 'package:cheapest_go_mobile/features/trips/lib/travel_documents.dart';
 import 'package:cheapest_go_mobile/features/trips/models/trip_booking.dart';
@@ -22,10 +24,11 @@ import 'package:cheapest_go_mobile/shared/utils/money.dart';
 /// looks up by reference. A traveller's own bookings are a short list.
 ///
 /// What is here and what is not: everything the booking says, the policy it was made under,
-/// and the two changes that cannot damage a reservation — special requests, which api-v2
-/// keeps locally, and forwarding the confirmation. **Cancelling is not here.** It reaches the
-/// live supplier through a refund path this project has not yet trusted, and a Cancel button
-/// that silently fails is worse than no button.
+/// the two changes that cannot damage a reservation — special requests, which api-v2 keeps
+/// locally, and forwarding the confirmation — and cancelling, as V2's booking page offers it:
+/// the refund is quoted first and checked again before anything is cancelled (see
+/// `booking_cancel.dart`). #42 left cancelling out while the web's refund path was untried;
+/// the web has since shipped it, and this follows.
 class BookingDetailView extends StatefulWidget {
     const BookingDetailView({required this.bookingId, super.key});
 
@@ -58,7 +61,22 @@ class _BookingDetailViewState extends State<BookingDetailView> {
         });
     }
 
-    Future<TripBooking?> _find() => findMyBooking(widget.bookingId);
+    /// Whether the supplier has been asked about this flight yet, since the page opened.
+    bool _refreshed = false;
+
+    Future<TripBooking?> _find() async {
+        final booking = await findMyBooking(widget.bookingId);
+        // A flight can be cancelled at the supplier or by the airline, and the webhook that says
+        // so can be late. So, once while the page is open, api-v2 checks — and the page reads
+        // the booking again if it changed. V2's booking page does the same.
+        if (booking is FlightTripBooking && flightCancellable(booking.status) && !_refreshed) {
+            _refreshed = true;
+            bookingCancel.refreshFlightStatus(booking.id).then((changed) {
+                if (changed && mounted) _reload();
+            });
+        }
+        return booking;
+    }
 
     @override
     Widget build(BuildContext context) {
@@ -179,6 +197,37 @@ class _Body extends StatelessWidget {
                 },
 
                 _DocumentsPanel(booking: booking, t: t),
+
+                // At the foot, as V2 puts it under the paperwork. A stay whose refund failed can
+                // be "cancelled" again, which retries the money.
+                if (booking case final HotelStayBooking b when hotelCancellable(b.status) && b.reference.isNotEmpty)
+                    CancelBookingPanel(
+                        label: b.status == 'cancelled_refund_failed'
+                            ? t.trips_bookingCard_actions_retryRefund
+                            : t.trips_cancellationModal_cancelBooking,
+                        onPressed: () async {
+                            final result = await showHotelCancelSheet(
+                                context,
+                                reference: b.reference,
+                                propertyName: b.propertyName,
+                            );
+                            if (result != null) onChanged();
+                        },
+                    ),
+                if (booking case final FlightTripBooking b when flightCancellable(b.status))
+                    CancelBookingPanel(
+                        label: t.trips_cancellationModal_cancelBooking,
+                        note: t.trips_v2_refundNotice,
+                        onPressed: () async {
+                            final changed = await showFlightCancelSheet(
+                                context,
+                                bookingId: b.id,
+                                originalAmount: b.chargedPrice ?? b.totalPaid,
+                                currency: b.currency,
+                            );
+                            if (changed == true) onChanged();
+                        },
+                    ),
             ],
         );
     }
@@ -214,8 +263,12 @@ class _Body extends StatelessWidget {
                     ],
                 ),
             _CancellationPanel(booking: b, t: t),
-            _SpecialRequestsPanel(booking: b, t: t, onSaved: onChanged),
-            _SharePanel(booking: b, t: t),
+            // Nothing left to ask the property for, or to send on, once the stay is not
+            // happening. V2 drops both on a cancelled booking.
+            if (!_isCancelled(b.status)) ...[
+                _SpecialRequestsPanel(booking: b, t: t, onSaved: onChanged),
+                _SharePanel(booking: b, t: t),
+            ],
             _PaymentPanel(
                 t: t,
                 total: formatMoney(b.totalPaid, b.currency),
@@ -328,6 +381,8 @@ class _Body extends StatelessWidget {
     ];
 
     static String _long(DateTime d) => '${formatShortDate(d)}, ${d.year}';
+
+    static bool _isCancelled(String status) => status.startsWith('cancel') || status == 'refunded';
 }
 
 // ─── Panels ───────────────────────────────────────────────────────────────────
