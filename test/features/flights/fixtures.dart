@@ -176,8 +176,10 @@ class FakeFlightsApi extends FlightsApi {
     required String phone,
     required String phoneCode,
     required List<Map<String, Object?>> passengers,
+    String? locale,
   }) async {
     books.add({
+      'locale': locale,
       'offerId': offerId,
       'displayCurrency': displayCurrency,
       'confirmedPrice': confirmedPrice,

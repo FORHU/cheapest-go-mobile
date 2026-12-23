@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/guest_reviews.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/nearby_explorer.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/property_description.dart';
+import 'package:cheapest_go_mobile/features/hotels/components/property_faq.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/property_hero.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/room_selection.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
@@ -171,6 +172,16 @@ class _HotelDetailViewState extends State<HotelDetailView> {
                                     fallbackPhoto: hotel.photos.isEmpty ? null : hotel.photos.first,
                                 ),
                                 ),
+                            // V2's FAQ sits right under the rates, answered from this hotel's
+                            // own data, so the questions a guest has about booking are beside
+                            // the rooms they are booking.
+                            PropertyFaq(
+                                propertyName: hotel.name,
+                                checkInTime: hotel.checkInTime,
+                                checkOutTime: hotel.checkOutTime,
+                                facilities: [...hotel.amenities, ...hotel.groupAmenities],
+                                importantInfo: hotel.importantInfo,
+                            ),
                             // V2's order: the rooms, then what is around them, then what guests
                             // said. The explorer removes itself where the endpoint has
                             // nothing (or no Places key) to answer with.

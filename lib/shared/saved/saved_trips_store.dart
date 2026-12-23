@@ -111,6 +111,82 @@ class SavedTripsStore extends ChangeNotifier {
         }
     }
 
+    /// Whether this flight offer is on the shortlist — matched as V2 matches it, by the offer
+    /// and the provider that priced it (ADR-0004).
+    bool isFlightSaved(String offerId) =>
+        _trips.any((t) => t.kind == SavedKind.flight && t.offerId == offerId);
+
+    /// Saves a flight, or removes it if it is already there. V2's flight `SaveButton`: the
+    /// title is the route and the day, and the link is the search that found it.
+    Future<bool> toggleFlight({
+        required String offerId,
+        required String provider,
+        required String title,
+        String? subtitle,
+        num? price,
+        String? currency,
+        String? imageUrl,
+        required String deepLink,
+    }) async {
+        if (_inFlight.contains(offerId)) return true;
+
+        final existing = _trips
+            .where((t) => t.kind == SavedKind.flight && t.offerId == offerId)
+            .firstOrNull;
+
+        _inFlight.add(offerId);
+        notifyListeners();
+
+        try {
+            if (existing != null) {
+                await _client.delete('/api/v2/bookings/saved-trips/${existing.id}', options: _signedIn);
+                _trips = [..._trips]..removeWhere((t) => t.id == existing.id);
+            } else {
+                final res = await _client.post(
+                    '/api/v2/bookings/saved-trips',
+                    body: {
+                        'type': 'flight',
+                        'title': title,
+                        'subtitle': ?subtitle,
+                        'price': ?price,
+                        'currency': ?currency,
+                        'imageUrl': ?imageUrl,
+                        'deepLink': deepLink,
+                        'snapshot': {'offerId': offerId, 'provider': provider},
+                    },
+                    options: _signedIn,
+                );
+                final row = res is Map ? (res['data'] ?? res['trip']) : null;
+                if (row is Map) {
+                    _trips = [SavedTrip.fromJson(row.cast<String, dynamic>()), ..._trips];
+                }
+            }
+            return true;
+        } catch (error) {
+            return !_isUnauthorised(error);
+        } finally {
+            _inFlight.remove(offerId);
+            notifyListeners();
+        }
+    }
+
+    /// Removes one saved trip, from the account's list of them. False when it could not be.
+    Future<bool> remove(SavedTrip trip) async {
+        if (_inFlight.contains(trip.id)) return true;
+        _inFlight.add(trip.id);
+        notifyListeners();
+        try {
+            await _client.delete('/api/v2/bookings/saved-trips/${trip.id}', options: _signedIn);
+            _trips = [..._trips]..removeWhere((t) => t.id == trip.id);
+            return true;
+        } catch (_) {
+            return false;
+        } finally {
+            _inFlight.remove(trip.id);
+            notifyListeners();
+        }
+    }
+
     /// Forgets everything held in memory. For sign-out: the next account's shortlist is not
     /// this one's.
     void forget() {

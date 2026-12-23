@@ -198,6 +198,8 @@ void main() {
     expect(booked['offerId'], 'off_duffel');
     expect(booked['displayCurrency'], 'PHP');
     expect(booked['phoneCode'], '+63');
+    // The language the booking email should be written in, as app-v2 sends it since Dec 11.
+    expect(booked['locale'], 'en');
     final pax = (booked['passengers'] as List).single as Map;
     expect(pax['firstName'], 'Juan');
     expect(pax['email'], 'juan@example.com');

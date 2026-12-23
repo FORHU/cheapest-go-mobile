@@ -1,5 +1,40 @@
 {
   "@@locale": "en",
+  "@auth_shopro_codeSent": {
+    "placeholders": {
+      "email": {}
+    }
+  },
+  "@auth_shopro_firstVisitSubtitle": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@auth_shopro_haveAccountTitle": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@auth_shopro_linkSignedIn": {
+    "placeholders": {
+      "email": {}
+    }
+  },
+  "@auth_shopro_newTitle": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
+  "@auth_shopro_reference": {
+    "placeholders": {
+      "ref": {}
+    }
+  },
+  "@auth_shopro_signInToLink": {
+    "placeholders": {
+      "brand": {}
+    }
+  },
   "@auth_signIn_terms": {
     "placeholders": {
       "terms": {},
@@ -649,6 +684,16 @@
       "distance": {}
     }
   },
+  "@mobile_account_alertCreated": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "@mobile_account_resetSent": {
+    "placeholders": {
+      "email": {}
+    }
+  },
   "@mobile_account_themeMode": {
     "placeholders": {
       "mode": {}
@@ -1269,6 +1314,22 @@
       "field": {}
     }
   },
+  "@seoGuide_destination_body": {
+    "placeholders": {
+      "place": {},
+      "country": {}
+    }
+  },
+  "@seoGuide_destination_heading": {
+    "placeholders": {
+      "place": {}
+    }
+  },
+  "@seoGuide_links_destination": {
+    "placeholders": {
+      "place": {}
+    }
+  },
   "@support_caseHours": {
     "placeholders": {
       "hours": {}
@@ -1617,6 +1678,46 @@
   "auth_resetYourPassword": "Reset your password",
   "auth_sendResetLink": "Send reset link",
   "auth_setNewPassword": "Set a new password",
+  "auth_shopro_codeLabel": "Verification code",
+  "auth_shopro_codeSent": "We sent a 6-digit code to {email}.",
+  "auth_shopro_continue": "Continue with SHOPRO",
+  "auth_shopro_emailLabel": "Email",
+  "auth_shopro_errorAlreadyLinked": "This account is already connected to a different SHOPRO account.",
+  "auth_shopro_errorBanned": "This account can't sign in.",
+  "auth_shopro_errorCallbackExpired": "That SHOPRO sign-in took too long or was already used. Please try again.",
+  "auth_shopro_errorCodeExpired": "That code has expired. Ask for a new one.",
+  "auth_shopro_errorCodeInvalid": "That code isn't right.",
+  "auth_shopro_errorConfig": "SHOPRO sign-in isn't working right now. Please try again later.",
+  "auth_shopro_errorDenied": "SHOPRO sign-in was cancelled, so you weren't signed in.",
+  "auth_shopro_errorEmailInvalid": "Enter a valid email address.",
+  "auth_shopro_errorExpired": "This sign-in has expired. Start again from SHOPRO.",
+  "auth_shopro_errorGeneral": "Something went wrong. Please try again.",
+  "auth_shopro_errorLinkedElsewhere": "This SHOPRO account is already connected to another AirangGo account.",
+  "auth_shopro_errorMailFailed": "We couldn't send the code. Please try again shortly.",
+  "auth_shopro_errorStaff": "Staff accounts can't sign in with SHOPRO.",
+  "auth_shopro_errorState": "That SHOPRO sign-in didn't start in this browser. Please try again.",
+  "auth_shopro_errorTooManyAttempts": "Too many wrong codes. Ask for a new one.",
+  "auth_shopro_errorTooManyCodes": "Too many codes were sent. Start again from SHOPRO.",
+  "auth_shopro_errorUnavailable": "We couldn't reach SHOPRO. Please try again shortly.",
+  "auth_shopro_firstVisitSubtitle": "Tell us which {brand} account is yours. You only do this once.",
+  "auth_shopro_firstVisitTitle": "Welcome from SHOPRO",
+  "auth_shopro_goHome": "Go to the homepage",
+  "auth_shopro_haveAccountBody": "Sign in to it once, and we'll connect it to SHOPRO. Your trips stay where they are.",
+  "auth_shopro_haveAccountTitle": "I already have a {brand} account",
+  "auth_shopro_linkButton": "Connect to SHOPRO",
+  "auth_shopro_linkSignedIn": "You're signed in as {email}. Connect this account to SHOPRO?",
+  "auth_shopro_newBody": "SHOPRO doesn't share your email with us. Enter one so we can send your booking confirmations.",
+  "auth_shopro_newTitle": "I'm new to {brand}",
+  "auth_shopro_nothingSubtitle": "This page opens after signing in with SHOPRO. The sign-in may have expired.",
+  "auth_shopro_nothingTitle": "Nothing is waiting",
+  "auth_shopro_or": "or",
+  "auth_shopro_pitch": "Sign in once with SHOPRO and use AirangGo without another password.",
+  "auth_shopro_reference": "Reference: {ref}",
+  "auth_shopro_sendCode": "Send code",
+  "auth_shopro_signInToLink": "Sign in to {brand}",
+  "auth_shopro_startAgain": "Sign in with SHOPRO again",
+  "auth_shopro_useAnotherEmail": "Use a different email",
+  "auth_shopro_verify": "Verify and continue",
   "auth_showConfirmation": "Show password confirmation",
   "auth_showPassword": "Show password",
   "auth_signInToContinue": "Sign in to your account to continue",
@@ -2066,9 +2167,29 @@
   "deals_subtitleDefault": "Low fares on popular routes",
   "deals_subtitlePersonalized": "Low fares departing from {city}",
   "deals_todaysBest": "Today's Best Hotel Deals",
+  "destinationNames_bali": "Bali",
+  "destinationNames_bangkok": "Bangkok",
+  "destinationNames_boracay": "Boracay",
+  "destinationNames_cebu": "Cebu",
+  "destinationNames_da_nang": "Da Nang",
+  "destinationNames_ho_chi_minh": "Ho Chi Minh City",
+  "destinationNames_hong_kong": "Hong Kong",
+  "destinationNames_kuala_lumpur": "Kuala Lumpur",
+  "destinationNames_maldives": "Maldives",
+  "destinationNames_manila": "Manila",
+  "destinationNames_melbourne": "Melbourne",
+  "destinationNames_osaka": "Osaka",
+  "destinationNames_palawan": "Palawan",
+  "destinationNames_phuket": "Phuket",
+  "destinationNames_seoul": "Seoul",
+  "destinationNames_siargao": "Siargao",
+  "destinationNames_singapore": "Singapore",
+  "destinationNames_sydney": "Sydney",
+  "destinationNames_taipei": "Taipei",
+  "destinationNames_tokyo": "Tokyo",
   "destinations_hotelsAvailableFor": "Hotels available for {from} — {to}",
-  "destinations_metaDescription": "Compare hotel prices in {place} and find a stay that fits your dates and budget.",
-  "destinations_metaTitle": "Hotels in {place}",
+  "destinations_metaDescription": "Compare the cheapest hotels in {place} for your dates. Nightly rates include every fee, so you can book the best price in a few steps.",
+  "destinations_metaTitle": "Cheap hotels in {place}",
   "destinations_plural": "Destinations",
   "destinations_singular": "Destination",
   "documents_actions_checkIn": "Check in with airline",
@@ -2628,7 +2749,7 @@
   "landing_journey_ask_label": "Describe the trip you want",
   "landing_journey_ask_placeholder": "Describe the trip you want…",
   "landing_journey_ask_submit": "Ask",
-  "landing_journey_hero_kicker": "Hotels · Flights · Golf",
+  "landing_journey_hero_kicker": "Cheapest flights & hotels",
   "landing_journey_hero_scrollCue": "Scroll down to explore",
   "landing_journey_hero_subtitle": "Skip the surprise fees. Chase the sunsets.",
   "landing_journey_hero_titleLine1": "One search.",
@@ -3119,18 +3240,23 @@
   "map_viewOnGoogleMaps": "View on Google Maps →",
   "mobile_a11y_addOne": "Add one {label}",
   "mobile_a11y_removeOne": "Remove one {label}",
+  "mobile_account_alertCreated": "Created {date}",
   "mobile_account_appTheme": "App Theme",
+  "mobile_account_changePassword": "Change Password",
   "mobile_account_createAccount": "Create account",
   "mobile_account_guestTitle": "Traveller account",
   "mobile_account_helpLegal": "HELP & LEGAL",
   "mobile_account_logOut": "Log Out",
   "mobile_account_member": "MEMBER",
   "mobile_account_preferences": "PREFERENCES",
+  "mobile_account_preferencesSaved": "Saved!",
   "mobile_account_resetDemo": "Reset demo data",
   "mobile_account_resetDemoBody": "Bookings made on this phone and saved stays will be removed.",
   "mobile_account_resetDemoConfirm": "Reset demo data?",
   "mobile_account_resetDemoDone": "Demo data reset",
   "mobile_account_resetDemoHint": "Removes test bookings and saved stays; keeps the sample past trips.",
+  "mobile_account_resetSent": "Reset link sent to {email}",
+  "mobile_account_savePreferences": "Save Preferences",
   "mobile_account_savedTrips": "SAVED TRIPS",
   "mobile_account_screenTitle": "Profile & account",
   "mobile_account_signInPrompt": "Sign in to hold rates and manage your bookings",
@@ -3260,6 +3386,11 @@
   "mobile_trips_awaitingTicket": "Waiting for the airline to issue your ticket.",
   "mobile_trips_bookingStatus": "Booking status",
   "mobile_trips_cardStripe": "Card (Stripe)",
+  "mobile_trips_flightCancel_cannotUndo": "Cancellation requests cannot be undone. Once submitted, the airline will release your seats and begin the refund process.",
+  "mobile_trips_flightCancel_manual": "This booking can't be cancelled online. Please contact support and we'll cancel it for you.",
+  "mobile_trips_flightCancel_refundFailed": "Your flight is cancelled, but the refund didn't go through. Our team will follow up.",
+  "mobile_trips_flightCancel_refused": "The airline didn't accept the cancellation. Please try again, or contact support.",
+  "mobile_trips_flightCancel_review": "Review the penalty and refund breakdown below. The refund amount shown is estimated based on the airline fare policies.",
   "mobile_trips_onePlayer": "1 player",
   "mobile_trips_seatNumber": "Seat {seat}",
   "mobile_trips_signInBody": "Your bookings are kept with your account, so they are on every device you sign in to.",
@@ -3785,23 +3916,79 @@
   "search_validation_selectField": "Please select {field}",
   "search_viewStay": "View Stay",
   "search_whenFlying": "When are you flying?",
+  "seoGuide_destination_body": "Compare hotel rates in {place}, {country}, for your dates. AirangGo shows the nightly rate with every fee included, so you can find the cheapest hotel in {place} and book it in a few steps.",
+  "seoGuide_destination_flightsLink": "Search cheap flights",
+  "seoGuide_destination_heading": "Cheapest hotels in {place}",
+  "seoGuide_faqTitle": "Frequently asked questions",
+  "seoGuide_flights_faq_a1": "There is no single best day. Fares change with demand, and on popular routes they tend to rise as the travel date gets close, so compare a few dates and book when you see a fare you are happy with.",
+  "seoGuide_flights_faq_a2": "Yes. The fare you see already includes taxes and the AirangGo service fee, so there are no hidden fees at checkout.",
+  "seoGuide_flights_faq_a3": "Yes. Choose one-way or round-trip when you start your search.",
+  "seoGuide_flights_faq_q1": "When is the cheapest time to book a flight?",
+  "seoGuide_flights_faq_q2": "Are taxes and fees included in the fare?",
+  "seoGuide_flights_faq_q3": "Can I book a one-way flight?",
+  "seoGuide_flights_heading": "How to find the cheapest flights",
+  "seoGuide_flights_intro": "Choose your airports and dates above, and AirangGo compares fares across airlines for your route. A few habits help you pay less.",
+  "seoGuide_flights_sections_bundle_body": "Booking a hotel for the same trip? Book the hotel first, then add your flight, and a bundle discount is applied at checkout.",
+  "seoGuide_flights_sections_bundle_title": "Add a hotel",
+  "seoGuide_flights_sections_compare_body": "Fares include taxes and fees and are sorted by price, so the cheapest flight is at the top. Sort by fastest when time matters more than money.",
+  "seoGuide_flights_sections_compare_title": "Compare the full fare",
+  "seoGuide_flights_sections_flexible_body": "Midweek departures and dates outside school holidays are often cheaper. Try a few days either side of your plan before you book.",
+  "seoGuide_flights_sections_flexible_title": "Be flexible with dates",
+  "seoGuide_flights_sections_nearby_body": "Cities with more than one airport, such as Tokyo, Osaka and Bangkok, can have very different fares for the same trip. Search each one.",
+  "seoGuide_flights_sections_nearby_title": "Check nearby airports",
+  "seoGuide_home_heading": "Cheapest flights and hotels, compared in one search",
+  "seoGuide_home_intro": "AirangGo compares airfares and hotel rates for your dates and shows the full price before you book, with taxes and our service fee already included. Search flights, hotels or both, or describe the trip to our AI travel assistant.",
+  "seoGuide_home_sections_ai_body": "AirangGo is an AI-native online travel agency. Tell the AI travel assistant where you want to go, when and your budget, and it finds and prices flights and hotels that fit, ready to book.",
+  "seoGuide_home_sections_ai_title": "An AI travel assistant, built in",
+  "seoGuide_home_sections_bundle_body": "Book your hotel, then add a flight to the same trip. A bundle discount is applied at checkout when you book the flight with your hotel.",
+  "seoGuide_home_sections_bundle_title": "Cheap flights and hotels together",
+  "seoGuide_home_sections_flights_body": "Compare one-way and round-trip fares across airlines, sorted by what you actually pay. Taxes and fees are in the fare you see, so the cheapest flight on the list is the cheapest one to book.",
+  "seoGuide_home_sections_flights_title": "Cheapest flights",
+  "seoGuide_home_sections_hotels_body": "Compare nightly rates for hotels, apartments and unique stays from global suppliers. Every fee is shown before you book, so you can compare hotels on the real price.",
+  "seoGuide_home_sections_hotels_title": "Cheapest hotels",
+  "seoGuide_links_ai": "AI travel assistant",
+  "seoGuide_links_deals": "Travel deals",
+  "seoGuide_links_destination": "Hotels in {place}",
+  "seoGuide_links_destinationsTitle": "Cheap hotels in popular destinations",
+  "seoGuide_links_flights": "Cheapest flights",
+  "seoGuide_links_hotels": "Cheapest hotels",
+  "seoGuide_links_title": "Plan your trip",
+  "seoGuide_stays_faq_a1": "Search results show the price per night. The total for your stay, with taxes and fees, is shown before you pay.",
+  "seoGuide_stays_faq_a2": "Yes. AirangGo lists hotels, apartments and unique stays from global suppliers.",
+  "seoGuide_stays_faq_a3": "It depends on the rate you choose. Each room shows whether it is refundable and until when, and you can manage the booking from Trips.",
+  "seoGuide_stays_faq_q1": "Is the hotel price per night or for the whole stay?",
+  "seoGuide_stays_faq_q2": "Can I book apartments and other stays, not only hotels?",
+  "seoGuide_stays_faq_q3": "Can I cancel my hotel booking?",
+  "seoGuide_stays_heading": "How to find the cheapest hotels",
+  "seoGuide_stays_intro": "Pick your destination and dates above, and AirangGo compares hotel rates for your stay. Here is how to get the best price.",
+  "seoGuide_stays_sections_area_body": "Use the map to compare hotels in the neighborhood you want. A cheaper hotel far from where you need to be can cost more once you add travel.",
+  "seoGuide_stays_sections_area_title": "Search by area",
+  "seoGuide_stays_sections_bundle_body": "Once your hotel is booked, add a flight to the same trip and a bundle discount is applied at checkout.",
+  "seoGuide_stays_sections_bundle_title": "Add a flight",
+  "seoGuide_stays_sections_cancel_body": "The cheapest rate is sometimes non-refundable. Each room shows its cancellation terms, so you can choose between the lowest price and more flexibility.",
+  "seoGuide_stays_sections_cancel_title": "Check the cancellation terms",
+  "seoGuide_stays_sections_compare_body": "Rates are shown per night with every fee included, so you can compare hotels fairly and see the total before you pay.",
+  "seoGuide_stays_sections_compare_title": "Compare the real price",
+  "seo_aiDescription": "Describe your trip and the AirangGo AI travel assistant finds and prices the flights and hotels that fit your dates and budget.",
   "seo_faq_a1": "AirangGo searches across multiple airlines and global distribution systems to surface the lowest available fares in real time, letting you compare and book in one place.",
   "seo_faq_a2": "Yes. AirangGo supports booking flights, hotels, apartments, and unique stays — all from a single platform.",
   "seo_faq_a3": "Yes, searching and comparing prices on AirangGo is completely free. You only pay when you book.",
   "seo_faq_a4": "AirangGo supports multiple currencies and automatically converts prices based on your preference so you can always see costs in your local currency.",
+  "seo_faq_a5": "An AI OTA is an online travel agency you can talk to. On AirangGo you describe the trip in your own words, and the AI travel assistant finds and prices flights and hotels that fit, which you then book like any other search.",
   "seo_faq_q1": "How does AirangGo find cheap flights?",
   "seo_faq_q2": "Can I book both flights and hotels on AirangGo?",
   "seo_faq_q3": "Is AirangGo free to use?",
   "seo_faq_q4": "What currencies does AirangGo support?",
-  "seo_flightsDescription": "Choose your airports and travel dates to compare airfares and find the cheapest flights for your route.",
-  "seo_flightsTitle": "Compare cheap flights",
-  "seo_homeDescription": "Compare hotel rates and airfares side by side. Find the cheapest hotels and flights available for your travel dates, then book your trip.",
-  "seo_homeTitle": "Compare Cheap Hotels and Flights",
+  "seo_faq_q5": "What is an AI OTA?",
+  "seo_flightsDescription": "Pick your airports and dates to compare airfares across airlines and book the cheapest flight for your route, with taxes and fees included.",
+  "seo_flightsTitle": "Find the cheapest flights",
+  "seo_homeDescription": "Find the cheapest flights and hotels in one search. Compare airfares and hotel rates with every fee included, add a flight to your hotel for a bundle discount, or ask the AI travel assistant to plan the trip.",
+  "seo_homeTitle": "Cheapest Flights & Hotels: Compare and Book",
   "seo_legalDescription": "Read our booking terms, privacy policy, cookie policy, and refund and cancellation rules.",
   "seo_legalTitle": "Legal and booking policies",
   "seo_orgDescription": "AirangGo is a modern travel booking platform helping travelers find the cheapest flights and hotels worldwide.",
-  "seo_staysDescription": "Search by destination and dates to find the cheapest hotels available for your stay. Compare room types and nightly rates before you book.",
-  "seo_staysTitle": "Compare cheap hotels",
+  "seo_staysDescription": "Pick a destination and dates to compare hotel rates and book the cheapest hotel for your stay, with every fee shown before you book.",
+  "seo_staysTitle": "Find the cheapest hotels",
   "support_attach": "Attach a file",
   "support_automated": "Help Centre · automated",
   "support_caseFollow": "Follow up on this request",

@@ -103,6 +103,51 @@ void main() {
       expect(store.loaded, isFalse);
     });
   });
+
+  group('bookmarking a flight', () {
+    late _FakeHttp http;
+    late SavedTripsStore store;
+
+    setUp(() {
+      http = _FakeHttp();
+      store = SavedTripsStore(client: http);
+    });
+
+    test('saves the offer with V2 snapshot, and a second tap removes it', () async {
+      await store.toggleFlight(
+        offerId: 'off_1',
+        provider: 'duffel',
+        title: 'MNL → ICN · 2027-01-10',
+        subtitle: 'Asiana · 4h 10m · Direct',
+        price: 210,
+        currency: 'USD',
+        deepLink: '/flights/search?from=MNL&to=ICN&date=2027-01-10',
+      );
+
+      final sent = http.posted.single;
+      expect(sent['type'], 'flight');
+      expect(sent['snapshot'], {'offerId': 'off_1', 'provider': 'duffel'});
+      expect(sent['deepLink'], '/flights/search?from=MNL&to=ICN&date=2027-01-10');
+      expect(store.isFlightSaved('off_1'), isTrue);
+      // A flight is not a stay with the same id.
+      expect(store.isSaved('off_1'), isFalse);
+
+      await store.toggleFlight(offerId: 'off_1', provider: 'duffel', title: 'x', deepLink: '/flights');
+
+      expect(store.isFlightSaved('off_1'), isFalse);
+      expect(http.deleted, ['/api/v2/bookings/saved-trips/row-1']);
+    });
+
+    test('the account list removes any saved row by its id', () async {
+      await store.toggleHotel(hotelId: 'MOCK-MNL-001', title: 'Bayside');
+      final trip = store.trips.single;
+
+      expect(await store.remove(trip), isTrue);
+
+      expect(store.trips, isEmpty);
+      expect(http.deleted, ['/api/v2/bookings/saved-trips/row-1']);
+    });
+  });
 }
 
 /// api-v2, answering from memory.

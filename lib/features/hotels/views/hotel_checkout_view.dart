@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:cheapest_go_mobile/shared/components/gallery_controls.dart';
 import 'package:cheapest_go_mobile/features/hotels/api/checkout_api.dart';
 import 'package:cheapest_go_mobile/shared/payments/payment_gateway.dart';
+import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
 import 'package:cheapest_go_mobile/shared/errors/error_router.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
@@ -13,6 +15,7 @@ import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_overlay.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
 import 'package:cheapest_go_mobile/shared/components/reports_bottom_bar.dart';
+import 'package:cheapest_go_mobile/shared/lib/countries.dart';
 import 'package:cheapest_go_mobile/shared/lib/env.dart';
 import 'package:cheapest_go_mobile/shared/lib/receipt_url.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
@@ -94,11 +97,6 @@ enum _Step { details, payment, confirmed }
 /// the generated ramp rather than being typed out here again (ADR-0002).
 const _accent = TwPalette.blue500;
 
-/// V2's `GREEN`: the one colour on the confirmation that means "this happened". Not a
-/// Tailwind stop and not a semantic role, so the generator has nothing to say about it — it
-/// is V2's own constant, written out as the other four places in this app already write it.
-const _green = Color(0xFF2FB67F);
-
 class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     final _form = GlobalKey<FormState>();
     final _firstName = TextEditingController();
@@ -106,6 +104,19 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     final _email = TextEditingController();
     final _phone = TextEditingController();
     final _requests = TextEditingController();
+
+    /// The other adults, name only, and each child, whose age is required and whose name is
+    /// not — V2's `hotel-guest-form.ts`. A child's age is what a supplier prices and admits
+    /// them by, so it travels with the booking rather than a bare count.
+    late final List<(TextEditingController, TextEditingController)> _coGuests;
+    late final List<(TextEditingController, TextEditingController, TextEditingController)> _kids;
+
+    /// The dial code kept apart from the number, as V2's phone control keeps it. V2's default.
+    String _phoneCode = '+63';
+
+    /// The supplier answered with a different price, and the traveller has said they will go on
+    /// at it. Until they do, nothing moves forward — V2's `PriceMovedPanel`.
+    bool _priceAccepted = false;
 
     _Step _step = _Step.details;
     PrebookQuote? _quote;
@@ -139,6 +150,13 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     @override
     void initState() {
         super.initState();
+        _coGuests = [
+            for (var i = 1; i < tripSearchStore.adults; i++) (TextEditingController(), TextEditingController()),
+        ];
+        _kids = [
+            for (var i = 0; i < tripSearchStore.children; i++)
+                (TextEditingController(), TextEditingController(), TextEditingController()),
+        ];
         final guest = widget.guest();
         if (guest.signedIn) {
             // Prefilled from the account, as V2 does: a guest who has signed in has already
@@ -153,6 +171,15 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     void dispose() {
         for (final controller in [_firstName, _lastName, _email, _phone, _requests]) {
             controller.dispose();
+        }
+        for (final (first, last) in _coGuests) {
+            first.dispose();
+            last.dispose();
+        }
+        for (final (first, last, age) in _kids) {
+            first.dispose();
+            last.dispose();
+            age.dispose();
         }
         super.dispose();
     }
@@ -175,6 +202,27 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
         }
         return null;
     }
+
+    /// Everyone staying, in the order api-v2 reads them: the holder, the other adults, then
+    /// the children with their ages. V2's `buildHotelGuestPayload`.
+    List<StayGuest> get _guests => [
+        StayGuest(firstName: _firstName.text, lastName: _lastName.text),
+        for (final (first, last) in _coGuests) StayGuest(firstName: first.text, lastName: last.text),
+        for (final (first, last, age) in _kids)
+            StayGuest(firstName: first.text, lastName: last.text, age: int.tryParse(age.text.trim())),
+    ];
+
+    /// The dial code and the number joined, as V2 sends `holderPhone`; null with no number.
+    String? get _holderPhone {
+        final number = _phone.text.trim();
+        return number.isEmpty ? null : '$_phoneCode $number';
+    }
+
+    /// The language the traveller is reading, recorded against the booking (app-v2 #247).
+    String get _locale => Localizations.localeOf(context).languageCode;
+
+    /// A price that moved and has not been agreed to yet.
+    bool get _priceNeedsAccepting => _quote?.priceChange != null && !_priceAccepted;
 
     /// Asks for the rate once, as soon as there is somebody who could book it.
     ///
@@ -272,6 +320,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
             children: tripSearchStore.children,
             expectedTotal: offer.includesHotelFee ? null : expected,
             expectedChargedTotal: offer.includesHotelFee ? expected : null,
+            locale: _locale,
         );
     }
 
@@ -290,7 +339,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
 
         // The rate was locked on arrival, and without a quote the action bar offers no step
         // to take. This is the belt to that pair of braces.
-        if (_quote == null) return;
+        if (_quote == null || _priceNeedsAccepting) return;
 
         setState(() => _step = _Step.payment);
     }
@@ -324,20 +373,23 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                 email: _email.text.trim(),
                 checkIn: tripSearchStore.checkIn,
                 checkOut: tripSearchStore.checkOut,
-                holderPhone: _phone.text.trim(),
+                holderPhone: _holderPhone,
                 propertyName: hotel.name,
                 propertyImage: hotel.photos.isEmpty ? null : hotel.photos.first,
                 roomName: _room?.name,
                 adults: tripSearchStore.adults,
                 children: tripSearchStore.children,
                 specialRequests: _requests.text.trim(),
+                guests: _guests,
+                locale: _locale,
+                quotedPrice: quote.display?.chargedTotal,
             );
 
             await paymentGateway.payFor(
                 clientSecret: intent.clientSecret,
                 email: _email.text.trim(),
                 name: '${_firstName.text.trim()} ${_lastName.text.trim()}'.trim(),
-                phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+                phone: _holderPhone,
             );
 
             // Paid. The booking is made from here — api-v2 reserves with the supplier and
@@ -351,13 +403,16 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                 email: _email.text.trim(),
                 checkIn: tripSearchStore.checkIn,
                 checkOut: tripSearchStore.checkOut,
-                holderPhone: _phone.text.trim(),
+                holderPhone: _holderPhone,
                 propertyName: hotel.name,
                 propertyImage: hotel.photos.isEmpty ? null : hotel.photos.first,
                 roomName: _room?.name,
                 adults: tripSearchStore.adults,
                 children: tripSearchStore.children,
                 specialRequests: _requests.text.trim(),
+                guests: _guests,
+                locale: _locale,
+                quotedPrice: quote.display?.chargedTotal,
             );
 
             if (outcome.isConfirmed) {
@@ -402,11 +457,46 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
             if (mounted) setState(() => _busy = false);
         } catch (error) {
             if (!mounted) return;
+            // Refused before any money moved: the same account already holds this hotel for
+            // overlapping dates. V2 says so in a dialog with the way to that booking.
+            if (error is ApiError && error.code == 'DUPLICATE_BOOKING') {
+                setState(() => _busy = false);
+                await _showDuplicate(error.body?['existingBookingId']?.toString());
+                return;
+            }
             setState(() {
                 _busy = false;
                 _failure = _readable(error);
             });
         }
+    }
+
+    /// V2's duplicate-booking alert: what clashes, what to do, and the way to the booking that
+    /// is already there when api-v2 names it.
+    Future<void> _showDuplicate(String? existingBookingId) {
+        final t = AppLocalizations.of(context)!;
+        final existing = existingBookingId == null || existingBookingId.isEmpty ? null : existingBookingId;
+        return showDialog<void>(
+            context: context,
+            builder: (dialog) => AlertDialog(
+                title: Text(t.checkout_duplicateBookingTitle(_hotel?.name ?? '')),
+                content: Text(t.checkout_duplicateBookingDesc),
+                actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(dialog).pop(),
+                        child: Text(t.checkout_alert_close),
+                    ),
+                    if (existing != null)
+                        FilledButton(
+                            onPressed: () {
+                                Navigator.of(dialog).pop();
+                                context.go('/trips/${Uri.encodeComponent(existing)}');
+                            },
+                            child: Text(t.checkout_viewExistingBooking),
+                        ),
+                ],
+            ),
+        );
     }
 
     /// Opens the receipt api-v2 generates — the same PDF the confirmation email carries.
@@ -512,7 +602,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                     // Signed out is the exception and stays live: no rate was asked for, and
                     // this is how somebody reaches the sign-in prompt [_toPayment] shows.
                     onPressed: _step == _Step.details
-                        ? _quote == null && widget.guest().signedIn
+                        ? (_quote == null && widget.guest().signedIn) || _priceNeedsAccepting
                             ? null
                             : _toPayment
                         : _quote?.display == null
@@ -557,6 +647,25 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                 children: [
                     _DetailsHeading(t: t, skin: skin),
                     const SizedBox(height: 20),
+
+                    // The supplier quoted a different figure from the property page's. Said
+                    // before anything is typed or charged, and agreed to before going on.
+                    if (_priceNeedsAccepting) ...[
+                        _PriceMoved(
+                            change: _quote!.priceChange!,
+                            t: t,
+                            skin: skin,
+                            onAccept: () => setState(() => _priceAccepted = true),
+                            onChooseAnother: () {
+                                if (context.canPop()) {
+                                    context.pop();
+                                } else {
+                                    context.go('/');
+                                }
+                            },
+                        ),
+                        const SizedBox(height: 20),
+                    ],
 
                     // Signed out, the booking cannot be made: api-v2 ties it to an account.
                     // Said here rather than at the moment someone taps Pay.
@@ -614,12 +723,94 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                         },
                     ),
                     const SizedBox(height: 14),
-                    _Field(
+                    _PhoneField(
                         controller: _phone,
+                        code: _phoneCode,
+                        onCode: (code) => setState(() => _phoneCode = code),
                         label: t.checkout_userDetails_phoneNumber,
                         hint: AppLocalizations.of(context)!.mobile_checkout_egPhone,
-                        keyboard: TextInputType.phone,
+                        validator: (value) {
+                            final text = (value ?? '').trim();
+                            if (text.isEmpty) return null; // optional
+                            // E.164 allows up to 15 digits; under six is not a number anyone can
+                            // be rung on. V2's rule, with V2's message.
+                            final digits = text.replaceAll(RegExp(r'[\s().-]'), '');
+                            return RegExp(r'^\d{6,15}$').hasMatch(digits)
+                                ? null
+                                : t.checkout_validation_phoneDigitsOnly;
+                        },
                     ),
+
+                    // The other adults: name only, as V2 asks.
+                    for (var i = 0; i < _coGuests.length; i++) ...[
+                        const SizedBox(height: 22),
+                        _SectionLabel(text: t.checkout_userDetails_guestN(i + 2), skin: skin),
+                        const SizedBox(height: 12),
+                        Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                Expanded(
+                                    child: _Field(
+                                        controller: _coGuests[i].$1,
+                                        label: t.checkout_userDetails_firstName,
+                                        hint: t.checkout_userDetails_firstNamePlaceholder,
+                                        validator: (v) => (v?.trim().isEmpty ?? true)
+                                            ? t.checkout_validation_firstNameRequired
+                                            : null,
+                                        required: true,
+                                    ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                    child: _Field(
+                                        controller: _coGuests[i].$2,
+                                        label: t.checkout_userDetails_lastName,
+                                        hint: t.checkout_userDetails_lastNamePlaceholder,
+                                        validator: (v) => (v?.trim().isEmpty ?? true)
+                                            ? t.checkout_validation_lastNameRequired
+                                            : null,
+                                        required: true,
+                                    ),
+                                ),
+                            ],
+                        ),
+                    ],
+
+                    // Each child: an age is required, a name is not. `0` is an infant.
+                    for (var i = 0; i < _kids.length; i++) ...[
+                        const SizedBox(height: 22),
+                        _SectionLabel(text: t.checkout_userDetails_childN(i + 1), skin: skin),
+                        const SizedBox(height: 12),
+                        Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                Expanded(
+                                    child: _Field(
+                                        controller: _kids[i].$1,
+                                        label: t.checkout_userDetails_firstName,
+                                        hint: t.checkout_userDetails_firstNamePlaceholder,
+                                    ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                    child: _Field(
+                                        controller: _kids[i].$2,
+                                        label: t.checkout_userDetails_lastName,
+                                        hint: t.checkout_userDetails_lastNamePlaceholder,
+                                    ),
+                                ),
+                            ],
+                        ),
+                        const SizedBox(height: 14),
+                        _Field(
+                            controller: _kids[i].$3,
+                            label: t.checkout_userDetails_age,
+                            hint: t.checkout_userDetails_agePlaceholder,
+                            required: true,
+                            keyboard: TextInputType.number,
+                            validator: (v) => validChildAge(v) ? null : t.checkout_validation_ageInvalid,
+                        ),
+                    ],
                     const SizedBox(height: 22),
                     Text(
                         t.checkout_specialRequests_title.toUpperCase(),
@@ -645,7 +836,6 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     Widget _payment(AppLocalizations t, StaySkin skin, Hotel hotel) {
         final quote = _quote!;
         final price = quote.display;
-        final change = quote.priceChange;
 
         return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -714,23 +904,6 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                     ),
                 ],
 
-                if (change != null) ...[
-                    const SizedBox(height: 14),
-                    // Said out loud, never charged quietly: the supplier answered with a
-                    // different figure from the one on the property page.
-                    _Notice(
-                        icon: change.up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                        message: change.up
-                            ? t.mobile_checkout_priceWentUp(
-                                formatBookingAmount(change.previous, change.currency),
-                                formatBookingAmount(change.current, change.currency))
-                            : t.mobile_checkout_priceCameDown(
-                                formatBookingAmount(change.previous, change.currency),
-                                formatBookingAmount(change.current, change.currency)),
-                        skin: skin,
-                    ),
-                ],
-
                 if (quote.substitutedRoomName != null) ...[
                     const SizedBox(height: 14),
                     // A different room from the one that was picked. Before paying, not after.
@@ -746,16 +919,24 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                     t.checkout_paymentInfo,
                     style: TextStyle(fontSize: 13, color: skin.muted),
                 ),
+                const SizedBox(height: 14),
+                // V2's line under the pay button, as the flight checkout already carries it.
+                Text(
+                    '${[t.checkout_agreePrefix, t.footer_terms, t.legal_termsGate_checkboxConnector, t.footer_privacyMinimal].map((s) => s.trim()).join(' ')}.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: skin.muted),
+                ),
             ],
         );
     }
 
     /// Booked, or paid for and not settled yet. Never an invitation to pay again.
     ///
-    /// V2's confirmation page, element for element: the stamped badge, the reference in the
-    /// accent, the receipt card with the stay in it, and the three actions. The one departure
-    /// is the receipt — V2 prints the page, which a phone cannot do, so this opens the PDF
-    /// api-v2 generates, the same document that was emailed.
+    /// V2's confirmation (`hotel-confirmed-screen.tsx`, the flight receipt's design for a stay),
+    /// in its phone order: the heading, the stay's summary card with what was paid, the facts a
+    /// guest is asked at the desk, our reference and the hotel's own, the property's details,
+    /// then the way out. The one departure is the receipt — V2 prints the page, which a phone
+    /// cannot do, so this opens the PDF api-v2 generates, the same document that was emailed.
     Widget _confirmed(AppLocalizations t, StaySkin skin) {
         final outcome = _outcome!;
         final booked = outcome.isConfirmed;
@@ -763,104 +944,43 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
         final price = _quote?.display;
         final nights = tripSearchStore.nights;
         final paid = _charged ?? price?.chargedTotal;
+        final desk = outcome.desk;
+        final email = _email.text.trim();
+        final room = _room?.name ?? t.checkout_roomFallback;
+        final address = (desk?.propertyAddress ?? hotel?.address ?? '').trim();
 
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-                // ── The stamp ──
-                Center(
-                    child: Column(
-                        children: [
-                            Container(
-                                width: 100,
-                                height: 100,
-                                decoration: BoxDecoration(
-                                    // Not the brand blue: green is the one colour on this
-                                    // screen that means "this happened", and V2 stamps it.
-                                    color: booked ? _green : const Color(0xFFF59E0B),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 3),
-                                ),
-                                child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                        Icon(
-                                            booked ? Icons.check_rounded : Icons.schedule_rounded,
-                                            size: 24,
-                                            color: Colors.white,
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                            booked ? t.checkout_booked : 'PAID',
-                                            style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 0.72,
-                                                color: Colors.white,
-                                            ),
-                                        ),
-                                    ],
-                                ),
-                            ),
-                            const SizedBox(height: 20),
-                            Text(
-                                booked ? t.checkout_allSet : 'Your payment went through',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w600,
-                                    color: skin.title,
-                                ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                                booked
-                                    // api-v2 sends it, receipt attached; this only says where.
-                                    ? t.checkout_receiptSent(_email.text.trim())
-                                    : t.mobile_checkout_doNotPayAgain(outcome.message, _email.text.trim()),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 13, height: 1.5, color: skin.muted),
-                            ),
-                        ],
-                    ),
+                // ── The heading ──
+                Text(
+                    booked ? t.checkout_flight_receipt_allSet : t.checkout_settling_title,
+                    style: TextStyle(fontSize: 32, height: 1.05, fontWeight: FontWeight.w700, color: skin.title),
                 ),
-                const SizedBox(height: 28),
-
-                // ── The reference ──
-                if (outcome.reference.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                    booked
+                        ? t.checkout_stayConfirmed(hotel?.name ?? '')
+                        // Paid and not settled: the card has been charged and a room may be
+                        // held, so the one thing this must never do is invite a second attempt.
+                        : t.mobile_checkout_doNotPayAgain(outcome.message, email),
+                    style: TextStyle(fontSize: 19, height: 1.25, color: skin.title),
+                ),
+                if (booked && email.isNotEmpty) ...[
+                    const SizedBox(height: 10),
                     Text(
-                        t.checkout_bookingReference,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                            color: skin.muted,
-                        ),
+                        t.checkout_flight_receipt_receiptSentTo(email),
+                        style: TextStyle(fontSize: 13, height: 1.45, color: skin.muted),
                     ),
-                    const SizedBox(height: 4),
-                    // Selectable: it is the one thing on this screen somebody needs to copy.
-                    SelectableText(
-                        outcome.reference,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.76,
-                            color: _accent,
-                        ),
-                    ),
-                    const SizedBox(height: 28),
                 ],
+                const SizedBox(height: 24),
 
-                // ── The receipt card ──
+                // ── The stay's summary, now with what was paid ──
                 if (hotel != null)
                     Container(
                         decoration: BoxDecoration(
                             color: skin.imageBg,
-                            border: Border.all(color: skin.hairline),
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(12),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Column(
@@ -868,126 +988,59 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                             children: [
                                 if (hotel.photos.isNotEmpty)
                                     SizedBox(
-                                        height: 180,
+                                        height: 150,
                                         width: double.infinity,
                                         child: Image(
                                             image: CachedNetworkImageProvider(hotel.photos.first),
                                             fit: BoxFit.cover,
-                                            // The one picture on the screen where somebody is
-                                            // about to pay. It should not be a blank panel
-                                            // while it arrives.
                                             loadingBuilder: galleryLoadingBuilder(GalleryLoading(
                                                 background: skin.imageBg,
                                                 icon: Icons.apartment_rounded,
                                                 iconColor: skin.muted,
                                             )),
-                                            errorBuilder: (_, _, _) => ColoredBox(
-                                                color: skin.imageBg,
-                                                child: Icon(
-                                                    Icons.apartment_rounded,
-                                                    size: 40,
-                                                    color: skin.muted,
-                                                ),
-                                            ),
+                                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
                                         ),
                                     ),
                                 Padding(
-                                    padding: const EdgeInsets.all(24),
+                                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
                                     child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                             Text(
                                                 hotel.name,
-                                                style: TextStyle(
-                                                    fontSize: 20,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: skin.title,
-                                                ),
+                                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: skin.title),
                                             ),
-                                            if ((hotel.address ?? '').isNotEmpty) ...[
-                                                const SizedBox(height: 4),
+                                            const SizedBox(height: 4),
+                                            Text(room, style: TextStyle(fontSize: 13, color: skin.muted)),
+                                            if (address.isNotEmpty) ...[
+                                                const SizedBox(height: 6),
                                                 Row(
                                                     crossAxisAlignment: CrossAxisAlignment.start,
                                                     children: [
-                                                        Icon(Icons.place_outlined, size: 12, color: skin.muted),
+                                                        Padding(
+                                                            padding: const EdgeInsets.only(top: 2),
+                                                            child: Icon(Icons.place_outlined, size: 12, color: skin.muted),
+                                                        ),
                                                         const SizedBox(width: 5),
                                                         Expanded(
-                                                            child: Text(
-                                                                hotel.address!,
-                                                                style: TextStyle(fontSize: 12, color: skin.muted),
-                                                            ),
+                                                            child: Text(address, style: TextStyle(fontSize: 12, color: skin.muted)),
                                                         ),
                                                     ],
                                                 ),
                                             ],
-                                            const SizedBox(height: 20),
-                                            Divider(height: 1, color: skin.hairline),
-                                            const SizedBox(height: 20),
-
-                                            // The stay, two by two, as V2 lays it out.
-                                            Row(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                    Expanded(
-                                                        child: _Fact(
-                                                            label: t.checkout_checkIn,
-                                                            value: formatShortDate(tripSearchStore.checkIn),
-                                                            note: formatDayDate(tripSearchStore.checkIn),
-                                                            icon: Icons.calendar_today_rounded,
-                                                            skin: skin,
-                                                        ),
-                                                    ),
-                                                    const SizedBox(width: 24),
-                                                    Expanded(
-                                                        child: _Fact(
-                                                            label: t.checkout_checkOut,
-                                                            value: formatShortDate(tripSearchStore.checkOut),
-                                                            note: formatDayDate(tripSearchStore.checkOut),
-                                                            icon: Icons.calendar_today_rounded,
-                                                            skin: skin,
-                                                        ),
-                                                    ),
-                                                ],
-                                            ),
                                             const SizedBox(height: 16),
-                                            Row(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                    Expanded(
-                                                        child: _Fact(
-                                                            label: t.checkout_guestLabel,
-                                                            value: '${_firstName.text.trim()} '
-                                                                '${_lastName.text.trim()}'.trim(),
-                                                            note: t.checkout_guestsCount(tripSearchStore.adults),
-                                                            icon: Icons.person_outline_rounded,
-                                                            skin: skin,
-                                                        ),
-                                                    ),
-                                                    const SizedBox(width: 24),
-                                                    Expanded(
-                                                        child: _Fact(
-                                                            label: t.checkout_success_room,
-                                                            value: _room?.name ?? t.checkout_roomFallback,
-                                                            note: t.checkout_nightsCount(nights),
-                                                            skin: skin,
-                                                        ),
-                                                    ),
-                                                ],
+                                            _Line(
+                                                label: t.checkout_checkIn,
+                                                value: formatShortDate(tripSearchStore.checkIn),
+                                                skin: skin,
                                             ),
-                                            const SizedBox(height: 20),
+                                            _Line(
+                                                label: t.checkout_checkOut,
+                                                value: formatShortDate(tripSearchStore.checkOut),
+                                                skin: skin,
+                                            ),
+                                            const SizedBox(height: 8),
                                             Divider(height: 1, color: skin.hairline),
-                                            const SizedBox(height: 20),
-
-                                            // ── What was paid ──
-                                            Text(
-                                                t.checkout_priceBreakdown,
-                                                style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w700,
-                                                    letterSpacing: 0.88,
-                                                    color: skin.muted,
-                                                ),
-                                            ),
                                             const SizedBox(height: 12),
                                             if (price != null && paid != null && nights > 0 && paid > 0)
                                                 _Line(
@@ -996,7 +1049,6 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                                     value: formatBookingAmount(paid, price.currency),
                                                     skin: skin,
                                                 ),
-                                            const SizedBox(height: 12),
                                             Divider(height: 1, color: skin.hairline),
                                             const SizedBox(height: 12),
                                             Row(
@@ -1005,13 +1057,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                                     Flexible(
                                                         child: Text(
                                                             t.checkout_totalPaid,
-                                                            maxLines: 1,
-                                                            overflow: TextOverflow.ellipsis,
-                                                            style: TextStyle(
-                                                                fontSize: 18,
-                                                                fontWeight: FontWeight.w800,
-                                                                color: skin.title,
-                                                            ),
+                                                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: skin.title),
                                                         ),
                                                     ),
                                                     const SizedBox(width: 12),
@@ -1019,11 +1065,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                                                         paid == null
                                                             ? '—'
                                                             : formatBookingAmount(paid, price?.currency ?? 'USD'),
-                                                        style: const TextStyle(
-                                                            fontSize: 18,
-                                                            fontWeight: FontWeight.w800,
-                                                            color: _green,
-                                                        ),
+                                                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: skin.title),
                                                     ),
                                                 ],
                                             ),
@@ -1033,48 +1075,138 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
                             ],
                         ),
                     ),
-                const SizedBox(height: 28),
 
-                // ── The three actions ──
-                // The receipt is offered only once api-v2 has a row to address it to; until
-                // then the emailed copy is the one that exists, and a button that 404s is
-                // worse than no button.
-                if (_receiptId != null)
-                    Center(
-                        child: OutlinedButton.icon(
-                            onPressed: _openReceipt,
-                            icon: const Icon(Icons.download_rounded, size: 15),
-                            style: OutlinedButton.styleFrom(
-                                foregroundColor: skin.title,
-                                side: BorderSide(color: skin.hairline, width: 1.5),
-                                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-                                shape: const StadiumBorder(),
-                            ),
-                            label: Text(
-                                t.checkout_success_downloadReceipt,
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                            ),
-                        ),
-                    ),
-                const SizedBox(height: 12),
+                // ── What the guest is asked at the desk ──
+                const SizedBox(height: 28),
+                Divider(height: 1, color: skin.hairline),
+                const SizedBox(height: 24),
                 Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        Flexible(
-                            child: _Pill(
-                                label: t.checkout_planAnotherTrip,
-                                filled: true,
+                        Expanded(
+                            child: _DeskFact(
+                                label: t.checkout_guestLabel,
+                                value: '${_firstName.text.trim()} ${_lastName.text.trim()}'.trim(),
+                                note: t.checkout_guestsCount(tripSearchStore.adults),
                                 skin: skin,
-                                onPressed: () => context.go('/'),
                             ),
                         ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                            child: _Pill(
-                                label: t.checkout_success_viewMyTrips,
-                                filled: false,
+                        const SizedBox(width: 24),
+                        Expanded(
+                            child: _DeskFact(
+                                label: t.checkout_success_room,
+                                value: room,
+                                note: nights > 0 ? t.checkout_nightsCount(nights) : null,
                                 skin: skin,
-                                onPressed: () => context.go('/trips'),
+                            ),
+                        ),
+                    ],
+                ),
+                const SizedBox(height: 20),
+                Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                        Expanded(
+                            child: _DeskFact(
+                                label: t.checkout_checkIn,
+                                value: formatDayDate(tripSearchStore.checkIn),
+                                note: desk?.checkInTime == null ? null : t.checkout_fromTime(desk!.checkInTime!),
+                                skin: skin,
+                            ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                            child: _DeskFact(
+                                label: t.checkout_checkOut,
+                                value: formatDayDate(tripSearchStore.checkOut),
+                                note: desk?.checkOutTime == null ? null : t.checkout_untilTime(desk!.checkOutTime!),
+                                skin: skin,
+                            ),
+                        ),
+                    ],
+                ),
+
+                // ── Our reference, and the one the property knows ──
+                if (outcome.reference.isNotEmpty) ...[
+                    const SizedBox(height: 28),
+                    _ReferenceBox(
+                        caption: t.checkout_bookingPage_reference,
+                        value: outcome.reference,
+                        t: t,
+                        skin: skin,
+                    ),
+                ],
+                if (desk?.supplierReference != null) ...[
+                    const SizedBox(height: 20),
+                    _ReferenceBox(
+                        caption: t.checkout_hotelReference,
+                        value: desk!.supplierReference!,
+                        t: t,
+                        skin: skin,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(t.checkout_hotelReferenceHint, style: TextStyle(fontSize: 13, color: skin.muted)),
+                ],
+
+                // ── The property's own details, when api-v2 sent them ──
+                if (desk != null) ...[
+                    if (desk.propertyPhone != null) ...[
+                        const SizedBox(height: 20),
+                        _DeskFact(
+                            label: t.checkout_propertyPhone,
+                            value: desk.propertyPhone!,
+                            skin: skin,
+                            // Supplier content is free text: "Call reception" has nothing to
+                            // dial, so it is shown and not offered as a call.
+                            onTap: dialable(desk.propertyPhone!).isEmpty
+                                ? null
+                                : () => launchUrl(Uri(scheme: 'tel', path: dialable(desk.propertyPhone!))),
+                        ),
+                    ],
+                    if (desk.board != null) ...[
+                        const SizedBox(height: 20),
+                        _DeskFact(label: t.checkout_meals, value: desk.board!, skin: skin),
+                    ],
+                    if (desk.guestNames.length > 1) ...[
+                        const SizedBox(height: 20),
+                        _DeskFact(label: t.checkout_guestsOnReservation, value: desk.guestNames.join(', '), skin: skin),
+                    ],
+                    if (desk.policySummary != null) ...[
+                        const SizedBox(height: 20),
+                        _DeskFact(label: t.checkout_cancellationLabel, value: desk.policySummary!, skin: skin),
+                    ],
+                ],
+
+                // ── Where to go next ──
+                const SizedBox(height: 32),
+                _Pill(
+                    label: t.checkout_flight_receipt_viewBookings,
+                    filled: true,
+                    skin: skin,
+                    onPressed: () => context.go('/trips'),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 20,
+                    children: [
+                        // Offered only once api-v2 has a row to address it to; until then the
+                        // emailed copy is the one that exists, and a button that 404s is worse
+                        // than no button.
+                        if (_receiptId != null)
+                            TextButton.icon(
+                                onPressed: _openReceipt,
+                                icon: Icon(Icons.download_rounded, size: 15, color: skin.title),
+                                label: Text(
+                                    t.checkout_success_downloadReceipt,
+                                    style: TextStyle(fontWeight: FontWeight.w600, color: skin.title),
+                                ),
+                            ),
+                        TextButton(
+                            onPressed: () => context.go('/'),
+                            child: Text(
+                                t.checkout_planAnotherTrip,
+                                style: TextStyle(fontWeight: FontWeight.w600, color: skin.title),
                             ),
                         ),
                     ],
@@ -1084,64 +1216,302 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     }
 }
 
-/// One labelled fact in the receipt card: a small caps label, the fact, and a quieter note.
-class _Fact extends StatelessWidget {
-    const _Fact({
+/// The phone as a dialable string, or empty when there is nothing to dial — V2's `dialable`.
+/// A leading + and digits; "Call reception" strips to nothing.
+String dialable(String phone) {
+    final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    return RegExp(r'[0-9]').hasMatch(digits) ? digits : '';
+}
+
+/// A child's age as V2's guest form accepts it: one or two digits, 0 to 17.
+bool validChildAge(String? value) {
+    final text = (value ?? '').trim();
+    if (!RegExp(r'^\d{1,2}$').hasMatch(text)) return false;
+    final age = int.parse(text);
+    return age >= 0 && age <= 17;
+}
+
+/// A section's small caps label — GUEST 2, CHILD 1 — as the holder's already is.
+class _SectionLabel extends StatelessWidget {
+    const _SectionLabel({required this.text, required this.skin});
+
+    final String text;
+    final StaySkin skin;
+
+    @override
+    Widget build(BuildContext context) => Text(
+        text,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: skin.muted),
+    );
+}
+
+/// The phone: a dial code beside the number, as V2's phone control keeps them.
+class _PhoneField extends StatelessWidget {
+    const _PhoneField({
+        required this.controller,
+        required this.code,
+        required this.onCode,
         required this.label,
-        required this.value,
-        required this.note,
-        required this.skin,
-        this.icon,
+        required this.hint,
+        this.validator,
     });
 
+    final TextEditingController controller;
+    final String code;
+    final ValueChanged<String> onCode;
     final String label;
-    final String value;
-    final String note;
-    final StaySkin skin;
-    final IconData? icon;
+    final String hint;
+    final String? Function(String?)? validator;
 
     @override
     Widget build(BuildContext context) {
+        final skin = StaySkin.of(context);
         return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-                Text(
-                    label,
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: skin.muted,
-                    ),
-                ),
-                const SizedBox(height: 4),
+                Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: skin.title)),
+                const SizedBox(height: 6),
                 Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        if (icon != null) ...[
-                            Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Icon(icon, size: 13, color: _accent),
-                            ),
-                            const SizedBox(width: 6),
-                        ],
-                        Expanded(
-                            child: Text(
-                                value,
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    height: 1.3,
-                                    fontWeight: FontWeight.w700,
-                                    color: skin.title,
+                        PopupMenuButton<String>(
+                            tooltip: label,
+                            onSelected: onCode,
+                            position: PopupMenuPosition.under,
+                            constraints: const BoxConstraints(maxHeight: 360),
+                            itemBuilder: (_) => [
+                                for (final country in kCountriesByName)
+                                    if (callingCode(country.key).isNotEmpty)
+                                        PopupMenuItem(
+                                            value: callingCode(country.key),
+                                            child: Text('${country.value}  ${callingCode(country.key)}'),
+                                        ),
+                            ],
+                            child: Container(
+                                height: 48,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                    border: Border.all(color: skin.hairline),
+                                    borderRadius: BorderRadius.circular(10),
                                 ),
+                                child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                        Text(code, style: TextStyle(fontSize: 15, color: skin.title)),
+                                        const SizedBox(width: 4),
+                                        Icon(Icons.expand_more_rounded, size: 16, color: skin.muted),
+                                    ],
+                                ),
+                            ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: TextFormField(
+                                controller: controller,
+                                keyboardType: TextInputType.phone,
+                                decoration: InputDecoration(hintText: hint),
+                                validator: validator,
                             ),
                         ),
                     ],
                 ),
-                const SizedBox(height: 2),
-                Text(note, style: TextStyle(fontSize: 11, color: skin.muted)),
             ],
         );
+    }
+}
+
+/// V2's `PriceMovedPanel`: what it was, what it is now, and the two ways on.
+class _PriceMoved extends StatelessWidget {
+    const _PriceMoved({
+        required this.change,
+        required this.t,
+        required this.skin,
+        required this.onAccept,
+        required this.onChooseAnother,
+    });
+
+    final PriceChange change;
+    final AppLocalizations t;
+    final StaySkin skin;
+    final VoidCallback onAccept;
+    final VoidCallback onChooseAnother;
+
+    @override
+    Widget build(BuildContext context) {
+        return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+                border: Border.all(color: _accent),
+                borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                    Row(
+                        children: [
+                            const Icon(Icons.warning_amber_rounded, size: 18, color: _accent),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text(
+                                    t.checkout_priceMoved_title,
+                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: skin.title),
+                                ),
+                            ),
+                        ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                        change.up ? t.checkout_priceMoved_up : t.checkout_priceMoved_down,
+                        style: TextStyle(fontSize: 13.5, height: 1.45, color: skin.title),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                        children: [
+                            Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                    Text(t.checkout_priceMoved_was, style: TextStyle(fontSize: 12, color: skin.muted)),
+                                    Text(
+                                        formatBookingAmount(change.previous, change.currency),
+                                        style: TextStyle(
+                                            fontSize: 14,
+                                            color: skin.muted,
+                                            decoration: TextDecoration.lineThrough,
+                                        ),
+                                    ),
+                                ],
+                            ),
+                            const SizedBox(width: 28),
+                            Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                    Text(t.checkout_priceMoved_now, style: TextStyle(fontSize: 12, color: skin.muted)),
+                                    Text(
+                                        formatBookingAmount(change.current, change.currency),
+                                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: skin.title),
+                                    ),
+                                ],
+                            ),
+                        ],
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                            FilledButton(
+                                onPressed: onAccept,
+                                style: FilledButton.styleFrom(backgroundColor: _accent),
+                                child: Text(t.checkout_priceMoved_accept),
+                            ),
+                            TextButton(onPressed: onChooseAnother, child: Text(t.checkout_priceMoved_chooseAnother)),
+                        ],
+                    ),
+                ],
+            ),
+        );
+    }
+}
+
+/// A reference in a box with its own Copy — V2's `ReferenceBox`. Whoever is at the desk needs
+/// it read out or pasted, so it is the one thing on the screen made easy to take away.
+class _ReferenceBox extends StatefulWidget {
+    const _ReferenceBox({required this.caption, required this.value, required this.t, required this.skin});
+
+    final String caption;
+    final String value;
+    final AppLocalizations t;
+    final StaySkin skin;
+
+    @override
+    State<_ReferenceBox> createState() => _ReferenceBoxState();
+}
+
+class _ReferenceBoxState extends State<_ReferenceBox> {
+    bool _copied = false;
+
+    Future<void> _copy() async {
+        await Clipboard.setData(ClipboardData(text: widget.value));
+        if (mounted) setState(() => _copied = true);
+    }
+
+    @override
+    Widget build(BuildContext context) {
+        final skin = widget.skin;
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                Text(widget.caption, style: TextStyle(fontSize: 12, color: skin.muted)),
+                const SizedBox(height: 6),
+                Container(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                    decoration: BoxDecoration(
+                        border: Border.all(color: skin.hairline),
+                        borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                        children: [
+                            Expanded(
+                                child: SelectableText(
+                                    widget.value,
+                                    style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1,
+                                        color: skin.title,
+                                    ),
+                                ),
+                            ),
+                            TextButton.icon(
+                                onPressed: _copy,
+                                icon: Icon(_copied ? Icons.check_rounded : Icons.copy_rounded, size: 15),
+                                label: Text(_copied
+                                    ? widget.t.checkout_flight_receipt_copyReferenceDone
+                                    : widget.t.checkout_flight_receipt_copyReference),
+                            ),
+                        ],
+                    ),
+                ),
+            ],
+        );
+    }
+}
+
+/// One fact on the confirmation: a caption, the fact, and a quieter line under it. Tappable
+/// when there is something to do with it — the property's phone.
+class _DeskFact extends StatelessWidget {
+    const _DeskFact({required this.label, required this.value, required this.skin, this.note, this.onTap});
+
+    final String label;
+    final String value;
+    final String? note;
+    final StaySkin skin;
+    final VoidCallback? onTap;
+
+    @override
+    Widget build(BuildContext context) {
+        final body = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                Text(label, style: TextStyle(fontSize: 12, color: skin.muted)),
+                const SizedBox(height: 4),
+                Text(
+                    value.isEmpty ? '—' : value,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: onTap == null ? skin.title : _accent,
+                        decoration: onTap == null ? null : TextDecoration.underline,
+                    ),
+                ),
+                if (note != null) ...[
+                    const SizedBox(height: 2),
+                    Text(note!, style: TextStyle(fontSize: 13, color: skin.muted)),
+                ],
+            ],
+        );
+        return onTap == null ? body : InkWell(onTap: onTap, child: body);
     }
 }
 

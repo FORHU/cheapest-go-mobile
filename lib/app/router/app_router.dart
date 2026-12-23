@@ -19,7 +19,9 @@ import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_scale.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cheapest_go_mobile/app/router/stay_play_view.dart';
 import 'package:cheapest_go_mobile/features/airports/views/airport_hub_view.dart';
+import 'package:cheapest_go_mobile/features/auth/api/auth_api.dart';
 import 'package:cheapest_go_mobile/features/auth/stores/auth_store.dart';
+import 'package:cheapest_go_mobile/features/profile/views/account_view.dart';
 import 'package:cheapest_go_mobile/features/legal/lib/legal_documents.dart';
 import 'package:cheapest_go_mobile/features/legal/views/help_view.dart';
 import 'package:cheapest_go_mobile/features/legal/views/legal_view.dart';
@@ -37,6 +39,7 @@ import 'package:cheapest_go_mobile/features/home/views/home_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/booking_status_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/hotel_checkout_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/hotel_detail_view.dart';
+import 'package:cheapest_go_mobile/features/hotels/views/destination_landing_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/hotel_results_view.dart';
 import 'package:cheapest_go_mobile/features/about/views/about_view.dart';
 import 'package:cheapest_go_mobile/features/map/views/map_view.dart';
@@ -132,6 +135,11 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
           return Scaffold(body: HotelResultsView(key: ValueKey(params['hotelId']),
             hotelId: params['hotelId'], hotelName: params['destination']));
         }),
+        // V2's destination pages: a place's stays by its slug, as the web's own links name it.
+        GoRoute(
+          path: '/destinations/:slug',
+          builder: (_, state) => DestinationLandingView(slug: state.pathParameters['slug'] ?? ''),
+        ),
         // Closed where golf is not on sale, the way the segment and the Stay & Play half are.
         // Hiding the ways in only stops people finding it; this is what stops a deep link, a
         // notification or an old bookmark reaching it. Home rather than an error, because on
@@ -152,7 +160,32 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
               onSignInTap: () => context.push('/login'),
               onRegisterTap: () => context.push('/register'),
               onSignOutTap: authStore.logout,
+              onAccountTap: () => context.push('/account'),
             ),
+          ),
+        ),
+        // V2's `/account`: profile, preferences, saved trips and price alerts. `?tab=saved`
+        // and `?tab=alerts` open on those.
+        GoRoute(
+          path: '/account',
+          builder: (context, state) => ListenableBuilder(
+            listenable: authStore,
+            builder: (context, _) {
+              final user = authStore.user;
+              final email = user?.email ?? '';
+              return AccountView(
+                email: email,
+                displayName: user?.fullName ?? '',
+                isAdmin: user?.role.name == 'admin',
+                initialTab: switch (state.uri.queryParameters['tab']) {
+                  'preferences' => 1,
+                  'saved' => 2,
+                  'alerts' => 3,
+                  _ => 0,
+                },
+                onChangePassword: () => authApi.resetPassword(email),
+              );
+            },
           ),
         ),
         GoRoute(
@@ -248,7 +281,7 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
         ),
         // Saved stays moved to Profile with #42 — V2 keeps them in Account, never among
         // bookings. The old path still lands somewhere sensible.
-        GoRoute(path: '/saved', redirect: (_, _) => '/profile'),
+        GoRoute(path: '/saved', redirect: (_, _) => '/account?tab=saved'),
         GoRoute(path: '/login', builder: (_, _) => const LoginView()),
         GoRoute(path: '/register', builder: (_, _) => const RegisterView()),
         GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordView()),
@@ -644,6 +677,10 @@ class _SettingsSheet extends StatelessWidget {
                   context.push('/register');
                 },
                 onSignOutTap: authStore.logout,
+                onAccountTap: () {
+                  Navigator.of(context).pop();
+                  context.push('/account');
+                },
               ),
             ),
           ),

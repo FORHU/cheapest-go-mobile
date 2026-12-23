@@ -89,7 +89,9 @@ class _OnboardingViewState extends State<OnboardingView> {
       // app never asked them for.
       final done = await onboardingStore.complete({
         'language': _language,
-        'emailNotifications': _emailNotifications,
+        // The key the API and V2's account page read; the camel-case one was stored and
+        // never read back.
+        'email_notifications': _emailNotifications,
       });
 
       if (!mounted) return;

@@ -52,6 +52,7 @@ class FakeCheckoutApi extends CheckoutApi {
         Map<String, dynamic>? prebook,
         Map<String, dynamic>? confirm,
         this.prebookError,
+        this.createPaymentError,
     })  : _prebook = prebook ?? prebookBody(),
           _confirm = confirm ??
               {
@@ -72,6 +73,10 @@ class FakeCheckoutApi extends CheckoutApi {
     /// still advertising, which is a 503 from api-v2 and the common way a checkout dead-ends.
     final Object? prebookError;
 
+    /// Thrown instead of answering create-payment — api-v2 refusing a second booking at the
+    /// same hotel for overlapping dates, before any money moves.
+    final Object? createPaymentError;
+
     @override
     Future<PrebookQuote> prebook({
         required String offerId,
@@ -81,10 +86,12 @@ class FakeCheckoutApi extends CheckoutApi {
         int? children,
         num? expectedTotal,
         num? expectedChargedTotal,
+        String? locale,
     }) async {
         calls.add('prebook:$offerId');
         if (prebookError != null) throw prebookError!;
         sent['prebook'] = {
+            'locale': locale,
             'currency': currency,
             'roomName': roomName,
             'adults': adults,
@@ -110,6 +117,9 @@ class FakeCheckoutApi extends CheckoutApi {
         int? adults,
         int? children,
         String? specialRequests,
+        List<StayGuest>? guests,
+        String? locale,
+        num? quotedPrice,
     }) async {
         final display = quote.display;
         if (display == null) {
@@ -124,7 +134,12 @@ class FakeCheckoutApi extends CheckoutApi {
             'currency': display.currency,
             'email': email,
             'name': '$firstName $lastName',
+            'holderPhone': holderPhone,
+            'guests': [for (final g in guests ?? const <StayGuest>[]) g.toJson()],
+            'locale': locale,
+            'quotedPrice': quotedPrice,
         };
+        if (createPaymentError != null) throw createPaymentError!;
         return PaymentIntentHandle.fromJson({
             'success': true,
             'data': {
@@ -155,6 +170,9 @@ class FakeCheckoutApi extends CheckoutApi {
         int? adults,
         int? children,
         String? specialRequests,
+        List<StayGuest>? guests,
+        String? locale,
+        num? quotedPrice,
     }) async {
         calls.add('confirm:$paymentIntentId');
         sent['confirm'] = {
@@ -162,6 +180,8 @@ class FakeCheckoutApi extends CheckoutApi {
             'email': email,
             'roomName': roomName,
             'specialRequests': specialRequests,
+            'guests': [for (final g in guests ?? const <StayGuest>[]) g.toJson()],
+            'locale': locale,
         };
         return ConfirmOutcome.fromJson(_confirm);
     }

@@ -628,8 +628,15 @@ class ApiTravelCatalog implements TravelCatalog {
             amenities: (content['amenities'] as List?)?.map((e) => e.toString()).toList() ??
                 existing?.amenities ??
                 const [],
-            checkInTime: (content['check_in_time'] ?? content['checkInTime'])?.toString() ?? existing?.checkInTime,
-            checkOutTime: (content['check_out_time'] ?? content['checkOutTime'])?.toString() ?? existing?.checkOutTime,
+            checkInTime: (content['check_in_time'] ?? content['checkInTime'] ?? content['check_in'])?.toString() ?? existing?.checkInTime,
+            checkOutTime: (content['check_out_time'] ?? content['checkOutTime'] ?? content['check_out'])?.toString() ?? existing?.checkOutTime,
+            groupAmenities: [
+              for (final group in (content['amenityGroups'] as List?) ?? const [])
+                if (group is Map)
+                  for (final key in const ['amenities', 'nonFree'])
+                    for (final item in (group[key] as List?) ?? const []) item.toString(),
+            ],
+            importantInfo: content['additionalInfo']?.toString(),
             address: content['address']?.toString() ?? existing?.address,
             description: content['description']?.toString() ?? existing?.description,
           );

@@ -8,6 +8,7 @@ import 'package:cheapest_go_mobile/features/home/components/stage_chrome.dart';
 import 'package:cheapest_go_mobile/features/home/components/step_parts.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/search/destinations_api.dart';
+import 'package:cheapest_go_mobile/shared/search/popular_airports.dart';
 import 'package:cheapest_go_mobile/shared/search/recent_destinations.dart';
 import 'package:cheapest_go_mobile/shared/stores/trip_search_store.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
@@ -161,6 +162,45 @@ class _StepSearchState extends State<StepSearch>
     WidgetsBinding.instance.addObserver(this);
     _queryFocus.addListener(_revealPanel);
     _loadQuickPicks();
+  }
+
+  bool _homeSet = false;
+
+  /// A flight leaves from the traveller's home airport unless they say otherwise, as V2's
+  /// `homeAirport(locale)` sets it: Seoul in Korean, Tokyo in Japanese, Manila otherwise.
+  /// Set once, on the first build that has a locale, so a later change of mind stands.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_homeSet || widget.mode != StepMode.flights) return;
+    _homeSet = true;
+    _origin = homeAirportFor(Localizations.localeOf(context).languageCode);
+  }
+
+  /// The answer this step already holds, written back into the field on arrival, so a step
+  /// returned to (or the origin set from the home airport) reads as answered.
+  void _showAnswer() {
+    final answer = switch (_step) {
+      _StepId.where => _place,
+      _StepId.from => _origin,
+      _StepId.to => _destination,
+      _ => null,
+    };
+    _query.text = answer?.name ?? '';
+  }
+
+  /// What the list under the field shows: what was typed for, or, on an empty airport field,
+  /// V2's popular airports, without whichever one the other end of the flight already is.
+  List<DestinationSuggestion> get _listed {
+    if (_options.isNotEmpty) return _options;
+    if ((_step == _StepId.from || _step == _StepId.to) && _query.text.trim().isEmpty) {
+      final other = _step == _StepId.from ? _destination?.iata : _origin?.iata;
+      return [
+        for (final a in kPopularAirports)
+          if (a.iata != other) a,
+      ].take(_maxOptions).toList();
+    }
+    return const [];
   }
 
   /// What to offer before anything is typed.
@@ -331,7 +371,7 @@ class _StepSearchState extends State<StepSearch>
     if (_index < _flow.length - 1) {
       setState(() {
         _index++;
-        _query.clear();
+        _showAnswer();
         _options = const [];
         _optionsQuery = '';
         _searched = false;
@@ -514,7 +554,13 @@ class _StepSearchState extends State<StepSearch>
               GlassPill(
                 label: t.search_steps_back,
                 icon: Icons.arrow_back_rounded,
-                onPressed: () => setState(() => _index--),
+                onPressed: () => setState(() {
+                  _index--;
+                  _showAnswer();
+                  _options = const [];
+                  _optionsQuery = '';
+                  _searched = false;
+                }),
               ),
             // On a place step this action lives at the end of the search field instead,
             // beside the thing it acts on (#85). Back stays here either way: it undoes the
@@ -718,7 +764,7 @@ class _StepSearchState extends State<StepSearch>
                     onSubmitted: (_) => _next(),
                     onChanged: (v) => _onTyped(v, airports: airports),
                   ),
-                  if (_options.isNotEmpty)
+                  if (_listed.isNotEmpty)
                     ConstrainedBox(
                       constraints: const BoxConstraints(
                         maxHeight: _maxListHeight,
@@ -726,7 +772,7 @@ class _StepSearchState extends State<StepSearch>
                       child: ListView.builder(
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
-                        itemCount: _options.length,
+                        itemCount: _listed.length,
                         itemBuilder: (_, i) => Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -735,8 +781,8 @@ class _StepSearchState extends State<StepSearch>
                               height: 1,
                             ),
                             PlaceRow(
-                              option: _options[i],
-                              onTap: () => _pick(_options[i]),
+                              option: _listed[i],
+                              onTap: () => _pick(_listed[i]),
                             ),
                           ],
                         ),
