@@ -158,6 +158,83 @@ class PaymentIntentHandle {
     }
 }
 
+/// What a guest is asked for at the property's front desk, as api-v2's confirm and booking
+/// status answers carry it — app-v2's `DeskDetails`, field for field.
+///
+/// Our `CG-` reference means nothing at a front desk: the property holds the reservation under
+/// the supplier's number. Every field is optional, because an older server sends none of them
+/// and a confirmation that shows less is still a confirmation.
+class DeskDetails {
+    const DeskDetails({
+        this.supplierReference,
+        this.propertyAddress,
+        this.propertyPhone,
+        this.checkInTime,
+        this.checkOutTime,
+        this.board,
+        this.guestNames = const [],
+        this.policySummary,
+    });
+
+    final String? supplierReference;
+    final String? propertyAddress;
+    final String? propertyPhone;
+    final String? checkInTime;
+    final String? checkOutTime;
+    final String? board;
+    final List<String> guestNames;
+    final String? policySummary;
+
+    /// The desk details out of a booking payload, or null when it carries none — V2's
+    /// `deskDetailsFrom`, so a server that predates them reads as "no desk details" rather than
+    /// as an object of blanks.
+    static DeskDetails? from(Object? raw) {
+        if (raw is! Map) return null;
+        String? text(String key) {
+            final value = raw[key];
+            return value is String && value.isNotEmpty ? value : null;
+        }
+
+        final names = raw['guestNames'];
+        final desk = DeskDetails(
+            supplierReference: text('supplierReference'),
+            propertyAddress: text('propertyAddress'),
+            propertyPhone: text('propertyPhone'),
+            checkInTime: text('checkInTime'),
+            checkOutTime: text('checkOutTime'),
+            board: text('board'),
+            guestNames: names is List ? [for (final n in names) if (n is String && n.isNotEmpty) n] : const [],
+            policySummary: text('policySummary'),
+        );
+        final empty = desk.supplierReference == null &&
+            desk.propertyAddress == null &&
+            desk.propertyPhone == null &&
+            desk.checkInTime == null &&
+            desk.checkOutTime == null &&
+            desk.board == null &&
+            desk.guestNames.isEmpty &&
+            desk.policySummary == null;
+        return empty ? null : desk;
+    }
+}
+
+/// One person staying, as api-v2 reads `guests`: the holder first, then the other adults, then
+/// the children. A child's age is what a supplier prices and admits them by, and `0` — an
+/// infant — is a real answer, not an absent one.
+class StayGuest {
+    const StayGuest({required this.firstName, required this.lastName, this.age});
+
+    final String firstName;
+    final String lastName;
+    final int? age;
+
+    Map<String, dynamic> toJson() => {
+        'firstName': firstName.trim(),
+        'lastName': lastName.trim(),
+        'age': ?age,
+    };
+}
+
 /// How a confirm turned out.
 ///
 /// A mirror of app-v2's `classifyConfirmResponse`, for the same reason it exists there: these
@@ -184,6 +261,7 @@ class ConfirmOutcome {
         this.status = '',
         this.message = '',
         this.released = false,
+        this.desk,
     });
 
     final ConfirmState state;
@@ -197,6 +275,10 @@ class ConfirmOutcome {
     /// A body that says nothing either way is not grounds to tell someone they are not out of
     /// pocket, so this stays false.
     final bool released;
+
+    /// What the property can look the booking up by, and the practical details asked for on
+    /// arrival. Only on a confirmed booking, and only when api-v2 sent any.
+    final DeskDetails? desk;
 
     bool get isConfirmed => state == ConfirmState.confirmed;
 
@@ -215,6 +297,7 @@ class ConfirmOutcome {
                 state: ConfirmState.confirmed,
                 reference: bookingId,
                 status: data?['status']?.toString() ?? 'confirmed',
+                desk: DeskDetails.from(data),
             );
         }
 
@@ -274,6 +357,7 @@ class ConfirmOutcome {
                     state: ConfirmState.confirmed,
                     reference: reference,
                     status: bookingStatus ?? 'confirmed',
+                    desk: DeskDetails.from(data),
                 );
             case 'NEEDS_REVIEW':
                 return ConfirmOutcome(
@@ -330,11 +414,15 @@ class CheckoutApi {
         int? children,
         num? expectedTotal,
         num? expectedChargedTotal,
+        String? locale,
     }) async {
         final res = await _client.post(
             '/api/v2/hotels/prebook',
             body: {
                 'offerId': offerId,
+                // The language the traveller reads, recorded against the booking so its
+                // confirmation can be written in it — as app-v2 sends it since Dec 11.
+                'locale': ?locale,
                 'currency': currency,
                 'roomName': ?roomName,
                 'adults': ?adults,
@@ -371,6 +459,9 @@ class CheckoutApi {
         int? adults,
         int? children,
         String? specialRequests,
+        List<StayGuest>? guests,
+        String? locale,
+        num? quotedPrice,
     }) async {
         final display = quote.display;
         if (display == null) {
@@ -402,6 +493,9 @@ class CheckoutApi {
                     children: children,
                     specialRequests: specialRequests,
                     board: quote.board,
+                    guests: guests,
+                    locale: locale,
+                    quotedPrice: quotedPrice,
                 ),
             },
             options: _signedIn,
@@ -429,6 +523,9 @@ class CheckoutApi {
         int? adults,
         int? children,
         String? specialRequests,
+        List<StayGuest>? guests,
+        String? locale,
+        num? quotedPrice,
     }) async {
         final res = await _client.post(
             '/api/v2/hotels/confirm',
@@ -450,6 +547,9 @@ class CheckoutApi {
                     children: children,
                     specialRequests: specialRequests,
                     board: quote.board,
+                    guests: guests,
+                    locale: locale,
+                    quotedPrice: quotedPrice,
                 ),
             },
             options: _signedIn,
@@ -486,6 +586,9 @@ class CheckoutApi {
         int? children,
         String? specialRequests,
         String? board,
+        List<StayGuest>? guests,
+        String? locale,
+        num? quotedPrice,
     }) {
         String day(DateTime at) =>
             '${at.year.toString().padLeft(4, '0')}-'
@@ -507,6 +610,12 @@ class CheckoutApi {
             'children': ?children,
             'specialRequests': ?some(specialRequests),
             'board': ?some(board),
+            // Everyone staying, holder first — what the supplier admits and prices by.
+            if (guests != null && guests.isNotEmpty) 'guests': [for (final g in guests) g.toJson()],
+            'locale': ?some(locale),
+            // The total the traveller was shown, sent only as confirm's guard against a price
+            // that moved — never as an amount to charge.
+            if (quotedPrice != null && quotedPrice > 0) 'quotedPrice': quotedPrice,
         };
     }
 

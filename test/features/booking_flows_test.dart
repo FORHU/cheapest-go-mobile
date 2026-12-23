@@ -98,14 +98,23 @@ void main() {
     expect(api.sent['createPayment']!['name'], 'Juan Dela Cruz');
     expect(api.sent['confirm']!['email'], 'juan@example.com');
     expect(api.sent['confirm']!['prebookId'], 'pre_1');
+    // Everyone staying travels with both calls, holder first — V2's `guests` — with the
+    // language the booking email should be written in, and the total that was shown.
+    expect(api.sent['createPayment']!['guests'], [
+      {'firstName': 'Juan', 'lastName': 'Dela Cruz'},
+      {'firstName': 'Maria', 'lastName': 'Dela Cruz'},
+    ]);
+    expect(api.sent['confirm']!['guests'], hasLength(2));
+    expect(api.sent['createPayment']!['locale'], 'en');
+    expect(api.sent['prebook']!['locale'], 'en');
+    expect(api.sent['createPayment']!['quotedPrice'], 13200.75);
 
-    // V2's confirmation, element for element: the stamp, the reference, the receipt card.
-    expect(find.text('BOOKED'), findsOneWidget);
-    expect(find.text("You're all set!"), findsOneWidget);
-    expect(find.text('Booking Reference'), findsOneWidget);
+    // V2's confirmation: the heading, the stay's card with what was paid, the reference.
+    expect(find.text('You’re all set'), findsOneWidget);
+    expect(find.text('Your stay at Terminal 3 Garden Hotel is confirmed.'), findsOneWidget);
+    expect(find.text('Booking reference'), findsOneWidget);
     expect(find.text('CG-ABC12'), findsOneWidget);
     expect(find.text('Terminal 3 Garden Hotel'), findsWidgets);
-    expect(find.text('Price breakdown'), findsOneWidget);
     expect(find.text('Service fee'), findsNothing);
     // What Stripe took, from the intent — not a figure this screen worked out.
     expect(find.text('Total paid'), findsOneWidget);
@@ -117,9 +126,9 @@ void main() {
     // ADR-0003. Nothing local is written, and that is the assertion.
     expect(bookingsStore.all.length, before);
 
-    await tester.ensureVisible(find.text('View My Trips'));
+    await tester.ensureVisible(find.text('View Bookings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('View My Trips'));
+    await tester.tap(find.text('View Bookings'));
     await tester.pumpAndSettle();
     // Trips now answers from the source, not from what checkout just did.
     expect(find.text('My Bookings'), findsOneWidget);
@@ -133,11 +142,7 @@ void main() {
     paymentGateway = gateway;
 
     await pumpApp(tester, location: '/checkout?hotel=mnl-t3-garden&room=twin');
-    await tester.enterText(find.widgetWithText(TextFormField, 'e.g. John'), 'Juan');
-    await tester.enterText(find.widgetWithText(TextFormField, 'e.g. Doe'), 'Dela Cruz');
-    await tester.enterText(find.widgetWithText(TextFormField, 'e.g. johndoe@gmail.com'), 'juan@example.com');
-    await tester.tap(find.text('Continue to payment'));
-    await tester.pumpAndSettle();
+    await _fillGuest(tester);
     await tester.tap(find.text('Pay ₱13,200'));
     await tester.pumpAndSettle();
 
@@ -213,7 +218,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Nothing to ask after, so nothing to hand over to.
-    expect(find.text('Your payment went through'), findsOneWidget);
+    expect(find.text('Confirming your booking'), findsOneWidget);
     expect(find.textContaining('Do not pay again'), findsOneWidget);
     expect(find.textContaining('Pay ₱'), findsNothing);
   });
@@ -280,11 +285,7 @@ void main() {
     paymentGateway = FakePaymentGateway(declineWith: 'Your card was declined.');
 
     await pumpApp(tester, location: '/checkout?hotel=mnl-t3-garden&room=twin');
-    await tester.enterText(find.widgetWithText(TextFormField, 'e.g. John'), 'Juan');
-    await tester.enterText(find.widgetWithText(TextFormField, 'e.g. Doe'), 'Dela Cruz');
-    await tester.enterText(find.widgetWithText(TextFormField, 'e.g. johndoe@gmail.com'), 'juan@example.com');
-    await tester.tap(find.text('Continue to payment'));
-    await tester.pumpAndSettle();
+    await _fillGuest(tester);
     await tester.tap(find.text('Pay ₱13,200'));
     await tester.pumpAndSettle();
 
@@ -402,6 +403,9 @@ Future<void> _fillGuest(WidgetTester tester) async {
     find.widgetWithText(TextFormField, 'e.g. johndoe@gmail.com'),
     'juan@example.com',
   );
+  // The search is for two adults, so V2's form asks for the second by name.
+  await tester.enterText(find.widgetWithText(TextFormField, 'First name'), 'Maria');
+  await tester.enterText(find.widgetWithText(TextFormField, 'Last name'), 'Dela Cruz');
   await tester.tap(find.text('Continue to payment'));
   await tester.pumpAndSettle();
 }
