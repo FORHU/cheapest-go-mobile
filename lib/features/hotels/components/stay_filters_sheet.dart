@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
@@ -46,10 +50,14 @@ class StayFiltersSheet extends StatefulWidget {
         required this.priceCeiling,
         required this.matching,
         this.offerNearby = false,
+        this.currency = 'USD',
         super.key,
     });
 
     final StayFilters filters;
+
+    /// What the prices are in, for the symbol beside the typed price fields.
+    final String currency;
     final bool offerNearby;
 
     /// The cheapest and dearest stay found, which is what the price slider spans. V2 only
@@ -95,6 +103,22 @@ class _StayFiltersSheetState extends State<StayFiltersSheet> {
                             ),
                         ),
                         const SizedBox(height: 18),
+                        // V2's header: the panel's name, and Reset once anything is chosen.
+                        Row(
+                            children: [
+                                Icon(Icons.tune_rounded, size: 18, color: skin.title),
+                                const SizedBox(width: 10),
+                                Text(t.flights_results_filters,
+                                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: skin.title)),
+                                const Spacer(),
+                                if (_draft.sort != StaySort.recommended || _draft.narrowedWithin(floor, ceiling))
+                                    TextButton(
+                                        onPressed: () => setState(() => _draft = StayFilters(nearby: _draft.nearby)),
+                                        child: Text(t.hotels_filters_reset),
+                                    ),
+                            ],
+                        ),
+                        const SizedBox(height: 8),
                         if (widget.offerNearby)
                             SwitchListTile.adaptive(
                                 contentPadding: EdgeInsets.zero,
@@ -147,6 +171,18 @@ class _StayFiltersSheetState extends State<StayFiltersSheet> {
                                 onChanged: (v) => setState(() => _draft = _draft.copyWith(
                                     minPrice: v.start,
                                     maxPrice: v.end,
+                                )),
+                            ),
+                            // The same two ends, typed: for a budget a person already has.
+                            StayPriceFields(
+                                low: low.toDouble(),
+                                high: high.toDouble(),
+                                symbol: NumberFormat.simpleCurrency(name: widget.currency).currencySymbol,
+                                // A value past either end is accepted and held to the range,
+                                // as the slider holds it.
+                                onChanged: (lo, hi) => setState(() => _draft = _draft.copyWith(
+                                    minPrice: lo.clamp(floor, ceiling),
+                                    maxPrice: hi.clamp(floor, ceiling),
                                 )),
                             ),
                         ],
@@ -219,6 +255,161 @@ class _Chip extends StatelessWidget {
                     ),
                 ),
             ),
+        );
+    }
+}
+
+/// V2's `PriceRangeFields`: the slider's two ends as fields.
+///
+/// Digits only. A field applies itself once typing pauses, on Done, or on leaving it — never
+/// on each keystroke, which would judge the `3` on its way to `300` against the minimum. A
+/// field that cannot be used keeps what was typed and says why, and the range stays as it was.
+class StayPriceFields extends StatefulWidget {
+    const StayPriceFields({
+        required this.low,
+        required this.high,
+        required this.symbol,
+        required this.onChanged,
+        super.key,
+    });
+
+    final double low;
+    final double high;
+    final String symbol;
+    final void Function(double low, double high) onChanged;
+
+    /// How long typing pauses before a field applies itself, as V2's `PRICE_FIELD_SETTLE_MS`.
+    static const settle = Duration(milliseconds: 600);
+
+    @override
+    State<StayPriceFields> createState() => _StayPriceFieldsState();
+}
+
+enum _Side { low, high }
+
+class _StayPriceFieldsState extends State<StayPriceFields> {
+    late final _lowText = TextEditingController(text: _shown(widget.low));
+    late final _highText = TextEditingController(text: _shown(widget.high));
+    final _lowFocus = FocusNode();
+    final _highFocus = FocusNode();
+    Timer? _timer;
+
+    /// Which field cannot be used, and whether because it is empty (else: out of order).
+    ({_Side side, bool empty})? _problem;
+
+    static String _shown(double v) => v.round().toString();
+
+    @override
+    void initState() {
+        super.initState();
+        _lowFocus.addListener(() { if (!_lowFocus.hasFocus) _commit(_Side.low); });
+        _highFocus.addListener(() { if (!_highFocus.hasFocus) _commit(_Side.high); });
+    }
+
+    /// Follows the slider and Reset, except in a field being typed in or one showing an error.
+    @override
+    void didUpdateWidget(StayPriceFields old) {
+        super.didUpdateWidget(old);
+        if (!_lowFocus.hasFocus && _problem?.side != _Side.low) _lowText.text = _shown(widget.low);
+        if (!_highFocus.hasFocus && _problem?.side != _Side.high) _highText.text = _shown(widget.high);
+    }
+
+    @override
+    void dispose() {
+        _timer?.cancel();
+        _lowText.dispose();
+        _highText.dispose();
+        _lowFocus.dispose();
+        _highFocus.dispose();
+        super.dispose();
+    }
+
+    void _commit(_Side side) {
+        _timer?.cancel();
+        if (!mounted) return;
+        final text = (side == _Side.low ? _lowText : _highText).text;
+        if (text.isEmpty) return setState(() => _problem = (side: side, empty: true));
+        final value = double.parse(text);
+        if (side == _Side.low ? value > widget.high : value < widget.low) {
+            return setState(() => _problem = (side: side, empty: false));
+        }
+        setState(() => _problem = null);
+        side == _Side.low ? widget.onChanged(value, widget.high) : widget.onChanged(widget.low, value);
+    }
+
+    void _typed(_Side side) {
+        if (_problem?.side == side) setState(() => _problem = null);
+        _timer?.cancel();
+        _timer = Timer(StayPriceFields.settle, () => _commit(side));
+    }
+
+    @override
+    Widget build(BuildContext context) {
+        final t = AppLocalizations.of(context)!;
+        final skin = StaySkin.of(context);
+        final problem = _problem;
+        final message = problem == null
+            ? null
+            : problem.empty
+                ? t.hotels_filters_priceEmpty
+                : problem.side == _Side.low ? t.hotels_filters_priceMinAboveMax : t.hotels_filters_priceMaxBelowMin;
+
+        Widget field(_Side side) {
+            final low = side == _Side.low;
+            return Expanded(
+                child: Semantics(
+                    label: low ? t.hotels_filters_minPerNight : t.hotels_filters_maxPerNight,
+                    child: TextField(
+                        controller: low ? _lowText : _highText,
+                        focusNode: low ? _lowFocus : _highFocus,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            // No leading zeros, as V2 strips them.
+                            TextInputFormatter.withFunction((_, v) {
+                                final text = v.text.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+                                return v.copyWith(text: text, selection: TextSelection.collapsed(offset: text.length));
+                            }),
+                        ],
+                        style: TextStyle(fontSize: 16, color: skin.title, fontFeatures: const [FontFeature.tabularFigures()]),
+                        decoration: InputDecoration(
+                            isDense: true,
+                            labelText: low ? t.hotels_filters_min : t.hotels_filters_max,
+                            prefixText: '${widget.symbol} ',
+                            errorText: problem?.side == side ? '' : null,
+                            errorStyle: const TextStyle(height: 0, fontSize: 0),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onChanged: (_) => _typed(side),
+                        onSubmitted: (_) => _commit(side),
+                    ),
+                ),
+            );
+        }
+
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                const SizedBox(height: 8),
+                Row(
+                    children: [
+                        field(_Side.low),
+                        Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text('–', style: TextStyle(fontSize: 15, color: skin.title)),
+                        ),
+                        field(_Side.high),
+                    ],
+                ),
+                Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                        message ?? '',
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.error),
+                    ),
+                ),
+            ],
         );
     }
 }

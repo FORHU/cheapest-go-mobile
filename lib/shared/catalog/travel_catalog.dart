@@ -218,6 +218,8 @@ class Hotel {
     this.amenities = const [],
     this.checkInTime,
     this.checkOutTime,
+    this.groupAmenities = const [],
+    this.importantInfo,
     this.badge,
     this._images,
     this.latitude,
@@ -263,6 +265,14 @@ class Hotel {
   /// "15:00", "11:00" — the supplier's own strings, not times to do arithmetic on.
   final String? checkInTime;
   final String? checkOutTime;
+
+  /// Every amenity in the supplier's grouped list (`amenityGroups`), free and paid alike. A
+  /// parking or pool fact can sit in a group without reaching [amenities]; the FAQ reads both.
+  /// From the property page only, like [amenities], and not cached.
+  final List<String> groupAmenities;
+
+  /// What the property asks a guest to know before booking (`additionalInfo`), verbatim.
+  final String? importantInfo;
   final String? badge;
   final List<String>? _images;
   List<String> get images => _images ?? const [];

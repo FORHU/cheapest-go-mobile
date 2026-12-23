@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:cheapest_go_mobile/features/hotels/components/ph_areas_credit.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_chrome.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_filters_sheet.dart';
 import 'package:cheapest_go_mobile/features/hotels/components/stay_list_card.dart';
@@ -248,6 +249,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                 priceFloor: _priceFloor,
                 priceCeiling: _priceCeiling,
                 matching: (f) => _apply(f).length,
+                currency: uiSettingsStore.displayCurrency,
             ),
         );
         if (chosen == null || !mounted) return;
@@ -340,6 +342,9 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                     currency: currency,
                                     hotels: shown,
                                     onView: _openStay,
+                                    // V2 credits the Philippine area boundaries api-v2 places
+                                    // stays with, as their licence asks, under PH results.
+                                    creditPhAreas: tripSearchStore.destination?.countryCode.toUpperCase() == 'PH',
                                 ),
                         ),
 
@@ -377,11 +382,16 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                     lines: [
                                         if (widget.hotelId != null && _pricedStays.isEmpty) t.property_rooms_noRooms
                                         else t.mobile_hotels_noneFoundIn(widget.hotelName ?? s.destinationLabel),
-                                        if (_filters.narrowedWithin(_priceFloor, _priceCeiling))
-                                            t.hotels_filters_clear,
+                                        t.hotels_results_noMatchHint,
                                     ],
-                                    actionLabel: t.search_results_whereTo,
-                                    action: () => context.go('/'),
+                                    // V2 offers to clear the filters when they are what emptied
+                                    // the list; otherwise the way out is a new search.
+                                    actionLabel: _filters.narrowedWithin(_priceFloor, _priceCeiling)
+                                        ? t.hotels_filters_clear
+                                        : t.search_results_whereTo,
+                                    action: _filters.narrowedWithin(_priceFloor, _priceCeiling)
+                                        ? () => setState(() => _filters = StayFilters(sort: _filters.sort, nearby: _filters.nearby))
+                                        : () => context.go('/'),
                                 ),
                             ),
 
@@ -464,11 +474,12 @@ class _HotelResultsViewState extends State<HotelResultsView> {
 
 /// The count, the handle that puts the cards away, and the cards themselves.
 class _StayList extends StatelessWidget {
-    const _StayList({required this.hotels, required this.currency, required this.onView});
+    const _StayList({required this.hotels, required this.currency, required this.onView, this.creditPhAreas = false});
 
     final List<Hotel> hotels;
     final String currency;
     final ValueChanged<Hotel> onView;
+    final bool creditPhAreas;
 
     @override
     Widget build(BuildContext context) {
@@ -479,9 +490,10 @@ class _StayList extends StatelessWidget {
             child: ListView.separated(
                 // Clear of the toolbar floating above it.
                 padding: const EdgeInsets.fromLTRB(16, 150, 16, 24),
-                itemCount: hotels.length,
+                itemCount: hotels.length + (creditPhAreas && hotels.isNotEmpty ? 1 : 0),
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, i) {
+                    if (i == hotels.length) return const PhAreasCredit();
                     final card = StayListCard(
                         hotel: hotels[i],
                         currency: currency,
