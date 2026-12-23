@@ -22,6 +22,7 @@ class ProfileView extends StatelessWidget {
     this.onSignInTap,
     this.onRegisterTap,
     this.onSignOutTap,
+    this.onAccountTap,
     this.embedded = false,
   });
 
@@ -41,6 +42,9 @@ class ProfileView extends StatelessWidget {
   final VoidCallback? onSignInTap;
   final VoidCallback? onRegisterTap;
   final VoidCallback? onSignOutTap;
+
+  /// Opens V2's account page — profile, preferences, saved trips and price alerts.
+  final VoidCallback? onAccountTap;
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +255,22 @@ class ProfileView extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  if (onAccountTap != null) ...[
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: onAccountTap,
+                        icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                        label: Text(AppLocalizations.of(context)!.account_title),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(

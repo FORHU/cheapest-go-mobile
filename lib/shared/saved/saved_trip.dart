@@ -18,6 +18,7 @@ class SavedTrip {
         this.imageUrl,
         this.deepLink = '',
         this.snapshot = const {},
+        this.createdAt,
     });
 
     /// The row's id, which is what un-saving deletes.
@@ -39,6 +40,9 @@ class SavedTrip {
 
     /// Where identity lives: `hotelId` for a stay, `provider` + `offerId` for a flight.
     final Map<String, dynamic> snapshot;
+
+    /// When it was saved, for V2's "Saved {date}" line.
+    final DateTime? createdAt;
 
     String? get hotelId => snapshot['hotelId']?.toString();
     String? get offerId => snapshot['offerId']?.toString();
@@ -67,6 +71,7 @@ class SavedTrip {
             imageUrl: _textOrNull(json['image_url'] ?? json['imageUrl']),
             deepLink: (json['deep_link'] ?? json['deepLink'] ?? '').toString(),
             snapshot: snapshot,
+            createdAt: DateTime.tryParse((json['created_at'] ?? json['createdAt'] ?? '').toString()),
         );
     }
 

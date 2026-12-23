@@ -11,6 +11,7 @@ import 'package:cheapest_go_mobile/shared/utils/format.dart';
 import 'package:cheapest_go_mobile/features/flights/lib/flight_utils.dart';
 import 'package:cheapest_go_mobile/features/flights/models/flight_fare.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
+import 'package:cheapest_go_mobile/shared/saved/saved_trips_store.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 
 /// Turns an amount in the currency it came in into the text the card prints.
@@ -22,8 +23,8 @@ typedef MoneyFormatter = String Function(double amount, String currency);
 /// outbound's times either side of the route line, the fare's two chips, and the price over a
 /// rule with Select beside it. "Flight details" opens the segment-by-segment itinerary.
 ///
-/// V2's bookmark is not drawn: on mobile a Saved Trip is still a device-local hotel, and a
-/// flight cannot be saved until Saved Trips become account-tied (#43).
+/// V2's bookmark sits at the end of the airline's line and saves the flight to the account's
+/// shortlist, matched by offer and provider (ADR-0004), now that Saved Trips are account-tied.
 class FlightCard extends StatefulWidget {
   const FlightCard({
     required this.offer,
@@ -169,6 +170,17 @@ class _FlightCardState extends State<FlightCard> {
                             : t.flights_filters_fastest,
                       ),
                     ],
+                    _SaveFlight(
+                      offer: offer,
+                      title: '${primary.origin} → ${last.destination} · '
+                          '${(primary.departure?.time ?? '').length >= 10 ? primary.departure!.time!.substring(0, 10) : ''}',
+                      subtitle: '${primary.airlineName.isEmpty ? primary.airline : primary.airlineName}'
+                          ' · ${formatDuration(minutes, t: t)} · ${stopsLabel(t, stops)}',
+                      deepLink: '/flights/search?origin=${primary.origin}&destination=${last.destination}'
+                          '&departure=${(primary.departure?.time ?? '').length >= 10 ? primary.departure!.time!.substring(0, 10) : ''}',
+                      imageUrl: 'https://pics.avs.io/40/40/${primary.airline.toUpperCase()}.png',
+                      color: skin.muted,
+                    ),
                   ],
                 ),
 
@@ -720,6 +732,55 @@ class _FlightCardSkeletonState extends State<FlightCardSkeleton>
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// The bookmark: saves this flight to the account's shortlist, or takes it off. A bare icon on a
+/// phone, as V2 draws it below `md`, still 40px to tap.
+class _SaveFlight extends StatelessWidget {
+  const _SaveFlight({
+    required this.offer,
+    required this.title,
+    required this.subtitle,
+    required this.deepLink,
+    required this.imageUrl,
+    required this.color,
+  });
+
+  final FlightFare offer;
+  final String title;
+  final String subtitle;
+  final String deepLink;
+  final String imageUrl;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return ListenableBuilder(
+      listenable: savedTripsStore,
+      builder: (context, _) {
+        final saved = savedTripsStore.isFlightSaved(offer.offerId);
+        return IconButton(
+          tooltip: saved ? t.trips_wishlist_removeFromWishlist : t.trips_wishlist_saveToWishlist,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, size: 20, color: saved ? TwPalette.blue600 : color),
+          onPressed: savedTripsStore.isBusy(offer.offerId)
+              ? null
+              : () => savedTripsStore.toggleFlight(
+                  offerId: offer.offerId,
+                  provider: offer.provider,
+                  title: title,
+                  subtitle: subtitle,
+                  price: offer.price.total,
+                  currency: offer.price.currency,
+                  imageUrl: imageUrl,
+                  deepLink: deepLink,
+                ),
+        );
+      },
     );
   }
 }
