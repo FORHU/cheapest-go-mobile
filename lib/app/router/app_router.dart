@@ -184,6 +184,10 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
                   _ => 0,
                 },
                 onChangePassword: () => authApi.resetPassword(email),
+                onDeleted: () async {
+                  await authStore.logout();
+                  if (context.mounted) context.go('/');
+                },
               );
             },
           ),

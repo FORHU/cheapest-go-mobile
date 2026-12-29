@@ -1,38 +1,35 @@
 {
   "@@locale": "en",
-  "@auth_shopro_codeSent": {
+  "@account_priceAlerts_created": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "@account_profile_resetSent": {
     "placeholders": {
       "email": {}
     }
   },
-  "@auth_shopro_firstVisitSubtitle": {
+  "@account_savedTrips_savedOn": {
     "placeholders": {
-      "brand": {}
+      "date": {}
     }
   },
-  "@auth_shopro_haveAccountTitle": {
+  "@auth_code_errorInvalid": {
     "placeholders": {
-      "brand": {}
+      "count": {
+        "type": "num"
+      }
     }
   },
-  "@auth_shopro_linkSignedIn": {
+  "@auth_code_resendIn": {
     "placeholders": {
-      "email": {}
-    }
-  },
-  "@auth_shopro_newTitle": {
-    "placeholders": {
-      "brand": {}
+      "seconds": {}
     }
   },
   "@auth_shopro_reference": {
     "placeholders": {
       "ref": {}
-    }
-  },
-  "@auth_shopro_signInToLink": {
-    "placeholders": {
-      "brand": {}
     }
   },
   "@auth_signIn_terms": {
@@ -895,6 +892,16 @@
       "code": {}
     }
   },
+  "@mobile_auth_codeConfirmBody": {
+    "placeholders": {
+      "email": {}
+    }
+  },
+  "@mobile_auth_codeSentTo": {
+    "placeholders": {
+      "email": {}
+    }
+  },
   "@mobile_checkout_doNotPayAgain": {
     "placeholders": {
       "message": {},
@@ -1030,10 +1037,31 @@
       "partner": {}
     }
   },
+  "@onboarding_phoneFormat": {
+    "placeholders": {
+      "example": {}
+    }
+  },
   "@onboarding_step": {
     "placeholders": {
       "current": {},
       "total": {}
+    }
+  },
+  "@photoCredit_google": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "@photoCredit_wikimedia": {
+    "placeholders": {
+      "name": {},
+      "license": {}
+    }
+  },
+  "@photoCredit_wikimediaNoLicense": {
+    "placeholders": {
+      "name": {}
     }
   },
   "@propertyGallery_alt_galleryView": {
@@ -1336,6 +1364,13 @@
   "@search_golf_noMatch": {
     "placeholders": {
       "query": {}
+    }
+  },
+  "@search_lounges_people": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
     }
   },
   "@search_nights": {
@@ -1734,23 +1769,42 @@
   "account_preferences_emailNotificationsHint": "Booking confirmations, price alerts, and trip reminders",
   "account_preferences_language": "Language",
   "account_preferences_notifications": "Notifications",
+  "account_preferences_save": "Save preferences",
+  "account_preferences_saveFailed": "Your preferences could not be saved. Please try again.",
+  "account_preferences_saved": "Saved",
+  "account_preferences_saving": "Saving…",
   "account_preferences_subtitle": "Customize your browsing and notification settings.",
   "account_preferences_title": "Preferences",
   "account_priceAlerts_alertAt": "Alert at",
+  "account_priceAlerts_created": "Created {date}",
   "account_priceAlerts_delete": "Delete alert",
   "account_priceAlerts_emptyBody": "Set up alerts from the search results page to track prices.",
   "account_priceAlerts_emptyTitle": "No price alerts",
   "account_priceAlerts_subtitle": "Get notified when prices drop for your saved routes.",
   "account_priceAlerts_title": "Price Alerts",
   "account_profile_admin": "Admin",
+  "account_profile_changePassword": "Change password",
   "account_profile_displayName": "Display name",
+  "account_profile_noEmail": "No email address. You sign in with SHOPRO, and each booking asks where to send its confirmation.",
+  "account_profile_noEmailName": "SHOPRO member",
   "account_profile_password": "Password",
+  "account_profile_passwordHint": "We'll send a password reset link to your email.",
+  "account_profile_readOnly": "(read-only)",
+  "account_profile_resetFailed": "The reset link could not be sent. Please try again.",
+  "account_profile_resetSent": "Reset link sent to {email}",
+  "account_profile_sending": "Sending…",
   "account_profile_subtitle": "Your personal account information.",
   "account_profile_title": "Profile",
   "account_savedTrips_hint": "Tap the heart icon on any hotel or flight to save it here.",
   "account_savedTrips_remove": "Remove from saved",
+  "account_savedTrips_savedOn": "Saved {date}",
+  "account_savedTrips_subtitle": "Hotels and flights you've saved.",
   "account_savedTrips_title": "Saved Trips",
   "account_subtitle": "Manage your profile, preferences, and saved items.",
+  "account_tabs_alerts": "Alerts",
+  "account_tabs_preferences": "Preferences",
+  "account_tabs_profile": "Profile",
+  "account_tabs_saved": "Saved",
   "account_title": "My Account",
   "ai_askAnything": "Ask anything...",
   "ai_goHome": "Go to home",
@@ -1776,6 +1830,7 @@
   "appBanner_subtitle": "Get exclusive app-only deals, instant notifications, and manage your trips on the go.",
   "appBanner_title": "Travel smarter with our app",
   "auth_agreePrefix": "By signing up you agree to our",
+  "auth_and": "and",
   "auth_atLeast8": "At least 8 characters",
   "auth_atLeastOneNumber": "At least one number",
   "auth_atLeastOneUppercase": "At least one uppercase letter",
@@ -1783,6 +1838,28 @@
   "auth_checkInbox": "Check your inbox",
   "auth_chooseStrong": "Choose a strong password for your account.",
   "auth_clickLinkSuffix": ". Click the link in the email to set a new password.",
+  "auth_code_changeEmail": "Use a different email",
+  "auth_code_confirm": "Confirm",
+  "auth_code_confirmTitle": "Confirm your email address",
+  "auth_code_confirmed": "Your email address is confirmed.",
+  "auth_code_errorExpired": "That code has expired. Send a new code.",
+  "auth_code_errorFormat": "Enter the 6 digits from the email.",
+  "auth_code_errorGeneral": "Something went wrong. Please try again.",
+  "auth_code_errorInvalid": "That code isn’t right. {count, plural, one {# try left} other {# tries left}}.",
+  "auth_code_errorLocked": "Too many wrong codes. Send a new code.",
+  "auth_code_errorSignupExpired": "This sign-up has expired. Use a different email or fill in the form again.",
+  "auth_code_errorTaken": "An account with this email already exists. Sign in instead.",
+  "auth_code_errorTooMany": "Too many codes were sent to this address. Please try again in an hour.",
+  "auth_code_errorTooSoon": "Please wait a minute before asking for another code.",
+  "auth_code_errorUnavailable": "We can't send email right now. Please try again later.",
+  "auth_code_finishSignup": "Create account",
+  "auth_code_label": "Code",
+  "auth_code_resend": "Send a new code",
+  "auth_code_resendIn": "Send a new code in {seconds}s",
+  "auth_code_resent": "A new code is on its way.",
+  "auth_code_sendCode": "Send code",
+  "auth_code_spam": "Can't find it? Check your spam folder.",
+  "auth_code_title": "Check your email",
   "auth_confirmPassword": "Confirm password",
   "auth_confirmPasswordRequired": "Please confirm your password",
   "auth_createAccount": "Create account",
@@ -1811,6 +1888,7 @@
   "auth_password": "Password",
   "auth_passwordPlaceholder": "Your password",
   "auth_passwordRequired": "Password is required",
+  "auth_passwordResetDone": "Your password has been reset and you've been signed out everywhere. Taking you to sign in with the new one…",
   "auth_passwordUpdated": "Password updated",
   "auth_passwordWeak": "Password does not meet requirements",
   "auth_passwordsDoNotMatch": "Passwords do not match",
@@ -1818,49 +1896,36 @@
   "auth_registerSubtitle": "Start finding the cheapest fares worldwide",
   "auth_repeatPassword": "Repeat your password",
   "auth_resetPassword": "Reset password",
+  "auth_resetPasswordFailed": "Your password could not be reset. Please try again.",
   "auth_resetYourPassword": "Reset your password",
   "auth_sendResetLink": "Send reset link",
   "auth_setNewPassword": "Set a new password",
-  "auth_shopro_codeLabel": "Verification code",
-  "auth_shopro_codeSent": "We sent a 6-digit code to {email}.",
+  "auth_shopro_connectBody": "Connect SHOPRO to this account to open AirangGo from SHOPRO's Travel button without signing in again.",
+  "auth_shopro_connectButton": "Connect SHOPRO",
+  "auth_shopro_connectNeedsConfirm": "Confirm your email address above first, then you can connect SHOPRO.",
+  "auth_shopro_connectStepBody": "Press Connect SHOPRO. You'll pass through SHOPRO and come back here, and the trips you booked through SHOPRO will move to this account.",
+  "auth_shopro_connectStepTitle": "Last step: connect SHOPRO to this account",
+  "auth_shopro_connectedBody": "This account is connected to SHOPRO.",
+  "auth_shopro_connectedNotice": "SHOPRO is now connected to this account.",
   "auth_shopro_continue": "Continue with SHOPRO",
-  "auth_shopro_emailLabel": "Email",
   "auth_shopro_errorAlreadyLinked": "This account is already connected to a different SHOPRO account.",
   "auth_shopro_errorBanned": "This account can't sign in.",
   "auth_shopro_errorCallbackExpired": "That SHOPRO sign-in took too long or was already used. Please try again.",
-  "auth_shopro_errorCodeExpired": "That code has expired. Ask for a new one.",
-  "auth_shopro_errorCodeInvalid": "That code isn't right.",
   "auth_shopro_errorConfig": "SHOPRO sign-in isn't working right now. Please try again later.",
+  "auth_shopro_errorConnectSignedOut": "Sign in first, then connect SHOPRO from your account settings.",
   "auth_shopro_errorDenied": "SHOPRO sign-in was cancelled, so you weren't signed in.",
-  "auth_shopro_errorEmailInvalid": "Enter a valid email address.",
-  "auth_shopro_errorExpired": "This sign-in has expired. Start again from SHOPRO.",
   "auth_shopro_errorGeneral": "Something went wrong. Please try again.",
   "auth_shopro_errorLinkedElsewhere": "This SHOPRO account is already connected to another AirangGo account.",
-  "auth_shopro_errorMailFailed": "We couldn't send the code. Please try again shortly.",
   "auth_shopro_errorStaff": "Staff accounts can't sign in with SHOPRO.",
   "auth_shopro_errorState": "That SHOPRO sign-in didn't start in this browser. Please try again.",
-  "auth_shopro_errorTooManyAttempts": "Too many wrong codes. Ask for a new one.",
-  "auth_shopro_errorTooManyCodes": "Too many codes were sent. Start again from SHOPRO.",
   "auth_shopro_errorUnavailable": "We couldn't reach SHOPRO. Please try again shortly.",
-  "auth_shopro_firstVisitSubtitle": "Tell us which {brand} account is yours. You only do this once.",
-  "auth_shopro_firstVisitTitle": "Welcome from SHOPRO",
-  "auth_shopro_goHome": "Go to the homepage",
-  "auth_shopro_haveAccountBody": "Sign in to it once, and we'll connect it to SHOPRO. Your trips stay where they are.",
-  "auth_shopro_haveAccountTitle": "I already have a {brand} account",
-  "auth_shopro_linkButton": "Connect to SHOPRO",
-  "auth_shopro_linkSignedIn": "You're signed in as {email}. Connect this account to SHOPRO?",
-  "auth_shopro_newBody": "SHOPRO doesn't share your email with us. Enter one so we can send your booking confirmations.",
-  "auth_shopro_newTitle": "I'm new to {brand}",
-  "auth_shopro_nothingSubtitle": "This page opens after signing in with SHOPRO. The sign-in may have expired.",
-  "auth_shopro_nothingTitle": "Nothing is waiting",
-  "auth_shopro_or": "or",
+  "auth_shopro_linkingNote": "To connect SHOPRO, sign in to your existing AirangGo account with your email or Google. You'll come straight back to finish.",
+  "auth_shopro_mergeBody": "Sign in to that account, and you'll come straight back here to connect SHOPRO to it. Trips you booked here move to that account.",
+  "auth_shopro_mergeButton": "Sign in to my other account",
+  "auth_shopro_mergeTitle": "Already have an AirangGo account?",
+  "auth_shopro_mergedNotice": "SHOPRO is now connected to this account, and the trips you booked through SHOPRO have moved here.",
   "auth_shopro_pitch": "Sign in once with SHOPRO and use AirangGo without another password.",
   "auth_shopro_reference": "Reference: {ref}",
-  "auth_shopro_sendCode": "Send code",
-  "auth_shopro_signInToLink": "Sign in to {brand}",
-  "auth_shopro_startAgain": "Sign in with SHOPRO again",
-  "auth_shopro_useAnotherEmail": "Use a different email",
-  "auth_shopro_verify": "Verify and continue",
   "auth_showConfirmation": "Show password confirmation",
   "auth_showPassword": "Show password",
   "auth_signInToContinue": "Sign in to your account to continue",
@@ -1870,6 +1935,7 @@
   "auth_signIn_continueWithGoogle": "Continue with Google",
   "auth_signIn_emailLabel": "Email address",
   "auth_signIn_emailPlaceholder": "you@example.com",
+  "auth_signIn_googleUnverified": "Google hasn't verified this Google account's email, so it can't open this account. Sign in with your email and password instead.",
   "auth_signIn_invalidCredentials": "Those details did not match an account",
   "auth_signIn_orDivider": "or",
   "auth_signIn_privacyLink": "Privacy",
@@ -1881,6 +1947,17 @@
   "auth_staff_subtitle": "Support and administration for AirangGo",
   "auth_staff_title": "Staff sign in",
   "auth_strongPassword": "Create a strong password",
+  "auth_toast_accountBanned": "This account can't sign in.",
+  "auth_toast_accountCreated": "Your account is ready.",
+  "auth_toast_emailTaken": "An account with this email already exists. Sign in instead.",
+  "auth_toast_rateLimited": "Too many attempts. Please wait a moment and try again.",
+  "auth_toast_registerFailed": "Your account could not be created. Please try again.",
+  "auth_toast_resetFailed": "The reset link could not be sent. Please try again.",
+  "auth_toast_resetSent": "Reset link sent. Check your inbox.",
+  "auth_toast_signInFailed": "Sign in failed. Please try again.",
+  "auth_toast_signOutFailed": "You could not be signed out. Please try again.",
+  "auth_toast_signedOut": "Signed out.",
+  "auth_toast_welcomeBack": "Welcome back!",
   "auth_tryAgain": "try again",
   "auth_welcomeBack": "Welcome back",
   "checkout_agreePrefix": "By continuing you agree to our",
@@ -2549,6 +2626,7 @@
   "flights_lounges_leavesFromFirst": "Your flight leaves from {terminal}, so lounges there come first.",
   "flights_lounges_page_backToFlights": "Back to flights",
   "flights_lounges_page_byTerminal": "By terminal",
+  "flights_lounges_page_changeAirport": "Change airport",
   "flights_lounges_page_cheapest": "Cheapest",
   "flights_lounges_page_continue": "Continue",
   "flights_lounges_page_continueOn": "Continue on {partner}",
@@ -2560,13 +2638,18 @@
   "flights_lounges_page_leadTerminal": "Lowest price in {terminal}",
   "flights_lounges_page_noMatch": "Nothing matches these filters",
   "flights_lounges_page_noneBody": "We could not find lounge passes at this airport. Try again, or go back to your flights.",
+  "flights_lounges_page_noneBodySearch": "We couldn't find lounge passes at this airport. Try again, or pick another airport.",
   "flights_lounges_page_noneTitle": "No lounges to show right now",
   "flights_lounges_page_outOn": "Flying out {date}",
   "flights_lounges_page_passes": "{count, plural, one {# adult pass} other {# adult passes}}",
+  "flights_lounges_page_pickAirport": "Pick an airport",
+  "flights_lounges_page_pickBody": "Pick an airport to see its lounges.",
   "flights_lounges_page_pricePerPerson": "Price per person",
+  "flights_lounges_page_searchBar": "Lounge search",
   "flights_lounges_page_selected": "Selected",
   "flights_lounges_page_terminal": "Terminal",
   "flights_lounges_page_terminalTip": "Check which terminal your flight leaves from before you buy a pass.",
+  "flights_lounges_page_terminalTipLanded": "Check which terminal you land at before you buy a pass.",
   "flights_lounges_page_titleIn": "Airport lounges in {airport}",
   "flights_lounges_page_titleInMore": "Lounges and more in {airport}",
   "flights_lounges_page_titleInShort": "Lounges in {airport}",
@@ -2574,6 +2657,8 @@
   "flights_lounges_page_travellers": "{count, plural, one {# traveller} other {# travellers}}",
   "flights_lounges_page_upTo": "Up to",
   "flights_lounges_page_upToEach": "Up to, per person",
+  "flights_lounges_serves_domestic": "Domestic flights only",
+  "flights_lounges_serves_international": "International flights only",
   "flights_lounges_title": "Airport lounges",
   "flights_lounges_titleMore": "Airport lounges and more",
   "flights_meta_description": "Compare and book cheap flights worldwide. Find the best deals on {brand}.",
@@ -2981,6 +3066,9 @@
   "landing_journey_stages_golf_caption": "Real tee times at courses we work with, priced per player.",
   "landing_journey_stages_golf_titleLead": "Or",
   "landing_journey_stages_golf_titleRest": "tee off.",
+  "landing_journey_stages_lounges_caption": "Lounge, spa and sleep-pod passes at the airport, priced per person and booked on LoungePair.",
+  "landing_journey_stages_lounges_titleLead": "Or",
+  "landing_journey_stages_lounges_titleRest": "wait in comfort.",
   "landing_journey_stages_stays_caption": "Hotels and homes, priced per night — every fee shown before you tap book.",
   "landing_journey_stages_stays_titleLead": "Find",
   "landing_journey_stages_stays_titleRest": "your stay.",
@@ -3078,6 +3166,7 @@
   "landing_search_searchMode_aiSearch": "AI Search",
   "landing_search_searchMode_flights": "Flights",
   "landing_search_searchMode_golf": "Golf",
+  "landing_search_searchMode_lounges": "Lounges",
   "landing_search_searchMode_stays": "Stays",
   "landing_search_searching": "Searching...",
   "landing_search_searchingFlights": "Searching flights…",
@@ -3486,6 +3575,8 @@
   "mobile_airports_openMap": "Open the map",
   "mobile_airports_seeAllStays": "{count, plural, =1{See all 1 stay near {code}} other{See all {count} stays near {code}}}",
   "mobile_airports_tryAnother": "Try another airport.",
+  "mobile_auth_codeConfirmBody": "We'll send a 6-digit code to {email}. Confirming keeps your account safe and lets you connect SHOPRO.",
+  "mobile_auth_codeSentTo": "We sent a 6-digit code to {email}. Enter it to finish creating your account.",
   "mobile_checkout_currencyUnavailable": "We could not confirm the price in your currency just now. Please try again in a moment.",
   "mobile_checkout_doNotPayAgain": "{message} Do not pay again — we will email {email} as soon as the hotel confirms.",
   "mobile_checkout_egLastName": "e.g. Doe",
@@ -3642,6 +3733,7 @@
   "oauth_scopeOpenid": "That you have an account, so they can recognise you next time",
   "oauth_scopeProfile": "Your name and profile photo",
   "oauth_signedInAs": "Signed in as",
+  "oauth_signedInAsNoEmail": "your SHOPRO account",
   "oauth_willShare": "This will share:",
   "onboarding_birthDate": "Date of birth",
   "onboarding_birthDateFormat": "Use the format YYYY-MM-DD",
@@ -3654,13 +3746,16 @@
   "onboarding_nationality": "Nationality",
   "onboarding_nationalityFormat": "Use a two-letter country code, for example PH",
   "onboarding_phone": "Phone number",
-  "onboarding_phoneFormat": "Include the country code, for example +639171234567",
+  "onboarding_phoneFormat": "Include the country code, for example {example}",
   "onboarding_preferences_subtitle": "You can change any of this later from your account.",
   "onboarding_preferences_title": "How should we show prices?",
   "onboarding_saveFailed": "We could not save that. Check your connection and try again.",
   "onboarding_skip": "Skip for now",
   "onboarding_step": "Step {current} of {total}",
   "onboarding_title": "Set up your account",
+  "photoCredit_google": "Photo: {name} · Google Maps",
+  "photoCredit_wikimedia": "Photo: {name}, {license} · Wikimedia Commons",
+  "photoCredit_wikimediaNoLicense": "Photo: {name} · Wikimedia Commons",
   "propertyGallery_alt_galleryView": "Gallery view {number}",
   "propertyGallery_alt_mainPropertyView": "Main property view",
   "propertyGallery_alt_propertyView": "Property view",
@@ -4022,6 +4117,24 @@
   "search_hotels": "Hotels",
   "search_hotelsPlaceholder": "Search for hotels",
   "search_listView": "List View",
+  "search_lounges_airport": "Airport",
+  "search_lounges_atAirport": " ",
+  "search_lounges_fewer": "Fewer people",
+  "search_lounges_flyingOut": "Flying out",
+  "search_lounges_flyingOutNote": "Lounges you can use before your flight",
+  "search_lounges_forPeople": " for ",
+  "search_lounges_howMany": "How many people?",
+  "search_lounges_justLanded": "Just landed",
+  "search_lounges_justLandedNote": "Lounges you can use after you land",
+  "search_lounges_lead": "Lounges",
+  "search_lounges_more": "More people",
+  "search_lounges_people": "{count, plural, one {# person} other {# people}}",
+  "search_lounges_peopleLabel": "People",
+  "search_lounges_peopleNote": "Each at the adult price",
+  "search_lounges_searching": "Finding lounges…",
+  "search_lounges_wayIn": "after landing at",
+  "search_lounges_wayOut": "before flying out of",
+  "search_lounges_wayQuestion": "Flying out or just landed?",
   "search_mapView": "Map View",
   "search_metaTitle": "Search hotels and stays",
   "search_nights": "{count, plural, one {# night} other {# nights}}",

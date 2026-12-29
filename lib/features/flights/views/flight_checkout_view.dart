@@ -78,7 +78,7 @@ class _FlightCheckoutViewState extends State<FlightCheckoutView> {
   bool _tripOpen = false;
   final _scroll = ScrollController();
   late final List<PassengerInfo> _passengers = passengersFor(adults: _adults, children: _children, infants: _infants);
-  String _phoneCode = '+63';
+  String _phoneCode = brandDialCode;
   Map<String, String> _errors = const {};
 
   /// The airline's yes, once the card is paid.

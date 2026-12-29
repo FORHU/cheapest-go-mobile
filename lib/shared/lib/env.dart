@@ -36,6 +36,13 @@ const String brandCurrency = String.fromEnvironment('BRAND_CURRENCY', defaultVal
 /// Not where the hotel is: that is the destination's country, and a search carries both.
 const String brandMarket = String.fromEnvironment('BRAND_MARKET', defaultValue: 'KR');
 
+/// The country code a checkout's phone box starts on: where most of the brand's customers are.
+/// V2's `BrandProfile.defaultDialCode`. The traveller can pick another.
+const String brandDialCode = brandMarket == 'KR' ? '+82' : '+63';
+
+/// A mobile number as this brand's customers write one, for the fields that show an example.
+const String brandPhoneExample = brandMarket == 'KR' ? '+821012345678' : '+639171234567';
+
 /// Whether a traveller may change the language. A brand is locked to one (ADR-0007); this
 /// opens the picker for builds made to be tested in.
 ///

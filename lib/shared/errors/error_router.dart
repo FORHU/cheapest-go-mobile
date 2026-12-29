@@ -60,6 +60,20 @@ RoutedError routeError(Object? error, {AppLocalizations? t}) {
     );
   }
 
+  // The refusals sign-in and sign-up can meet. api-v2 words them in English, so the known codes
+  // are answered here in the reader's language, as V2's `KNOWN_REFUSALS` does.
+  final refusal = t == null
+      ? null
+      : switch (error.code) {
+          'EMAIL_TAKEN' => t.auth_toast_emailTaken,
+          'ACCOUNT_BANNED' => t.auth_toast_accountBanned,
+          'RATE_LIMITED' => t.auth_toast_rateLimited,
+          'EMAIL_UNAVAILABLE' => t.auth_code_errorUnavailable,
+          'EMAIL_UNVERIFIED' => t.auth_signIn_googleUnverified,
+          _ => null,
+        };
+  if (refusal != null) return RoutedError(toast: refusal, action: ErrorRouteAction.form);
+
   switch (error.category) {
     case ErrorCategory.auth:
       // Two very different 401s. api-v2 answers a wrong password or an unknown account with

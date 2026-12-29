@@ -27,7 +27,11 @@ const AuthUser kDemoUser = AuthUser(
 const String kDemoPassword = 'cheapestgo123';
 
 class AuthStore extends ChangeNotifier {
-  AuthStore({this.mock = kMockAuth});
+  AuthStore({this.mock = kMockAuth, AuthApi? api}) : _given = api;
+
+  /// Given in tests; the app's own otherwise.
+  final AuthApi? _given;
+  AuthApi get _api => _given ?? authApi;
 
   /// Keep auth on the device instead of calling the API.
   final bool mock;
@@ -72,7 +76,7 @@ class AuthStore extends ChangeNotifier {
         }
         return;
       }
-      final fresh = await authApi.fetchCurrentUser();
+      final fresh = await _api.fetchCurrentUser();
       if (fresh != null) {
         _user = fresh;
         await prefs.setString(_cachedUserKey, jsonEncode(fresh.toJson()));
@@ -131,7 +135,7 @@ class AuthStore extends ChangeNotifier {
       return ok;
     }
     try {
-      final u = await authApi.login(email: email, password: password);
+      final u = await _api.login(email: email, password: password);
       _user = u;
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -147,6 +151,8 @@ class AuthStore extends ChangeNotifier {
     }
   }
 
+  /// Sign-up, step one. api-v2 emails a code and makes no account until [confirmSignup] has it;
+  /// a mock build has nobody to email and signs in at once.
   Future<bool> register(RegisterInput input, {AppLocalizations? t}) async {
     _isLoading = true;
     _errorMessage = null;
@@ -174,12 +180,7 @@ class AuthStore extends ChangeNotifier {
       }
     }
     try {
-      final u = await authApi.register(input);
-      _user = u;
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_cachedUserKey, jsonEncode(u.toJson()));
-      } catch (_) {}
+      await _keepPending(await _api.startSignup(input, locale: t?.localeName ?? 'en'));
       return true;
     } catch (err) {
       _errorMessage = errors.errorMessage(err, t: t);
@@ -188,6 +189,60 @@ class AuthStore extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// The sign-up waiting for its code. Kept on the device: reading the code means leaving for the
+  /// mail app, and Android may close this one meanwhile.
+  static const String _pendingSignupKey = 'cheapestgo_pending_signup';
+  PendingSignup? _pendingSignup;
+  PendingSignup? get pendingSignup => _pendingSignup;
+
+  Future<void> _keepPending(PendingSignup? pending) async {
+    _pendingSignup = pending;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (pending == null) {
+        await prefs.remove(_pendingSignupKey);
+      } else {
+        await prefs.setString(_pendingSignupKey, jsonEncode(pending.toJson()));
+      }
+    } catch (_) {}
+  }
+
+  /// Picks up a sign-up left waiting for its code, if there is one from the last day.
+  Future<void> restorePendingSignup() async {
+    if (_pendingSignup != null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_pendingSignupKey);
+      final kept = raw == null ? null : PendingSignup.tryParse(jsonDecode(raw));
+      if (kept == null || kept.isStale) return;
+      _pendingSignup = kept;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Starts again with another email.
+  Future<void> cancelSignup() async {
+    await _keepPending(null);
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  /// Throws what the API refused with: the code's own field says why.
+  Future<void> resendSignup() async {
+    final pending = _pendingSignup!;
+    await _api.resendSignup(pending.token);
+    await _keepPending(pending.sentAgain());
+    notifyListeners();
+  }
+
+  /// The code is right: the account exists and is signed in. Throws what the API refused with.
+  Future<void> confirmSignup(String code) async {
+    final user = await _api.confirmSignup(_pendingSignup!, code);
+    await _signIn(user);
+    await _keepPending(null);
+    notifyListeners();
   }
 
   Future<bool> resetPassword(String email, {AppLocalizations? t}) async {
@@ -201,7 +256,7 @@ class AuthStore extends ChangeNotifier {
       return true;
     }
     try {
-      await authApi.resetPassword(email);
+      await _api.resetPassword(email);
       return true;
     } catch (err) {
       _errorMessage = errors.errorMessage(err, t: t);
@@ -223,7 +278,7 @@ class AuthStore extends ChangeNotifier {
       return true;
     }
     try {
-      await authApi.confirmPasswordReset(token, password);
+      await _api.confirmPasswordReset(token, password);
       return true;
     } catch (err) {
       _errorMessage = errors.errorMessage(err, t: t);
@@ -250,7 +305,7 @@ class AuthStore extends ChangeNotifier {
       final idToken = await googleIdentity.idToken();
       if (idToken == null || idToken.isEmpty) return false;
 
-      final user = await authApi.signInWithGoogle(idToken);
+      final user = await _api.signInWithGoogle(idToken);
       _user = user;
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -277,7 +332,7 @@ class AuthStore extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      if (!mock) await authApi.logout();
+      if (!mock) await _api.logout();
       // Also let go of the Google account, or the next sign-in silently picks the same one
       // with no chance to choose another.
       await googleIdentity.forget();

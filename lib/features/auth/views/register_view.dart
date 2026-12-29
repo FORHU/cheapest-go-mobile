@@ -6,6 +6,7 @@ import 'package:cheapest_go_mobile/features/auth/components/auth_form_widgets.da
 import 'package:cheapest_go_mobile/features/auth/components/google_auth_button.dart';
 import 'package:cheapest_go_mobile/features/auth/contracts/auth_contract.dart';
 import 'package:cheapest_go_mobile/features/auth/stores/auth_store.dart';
+import 'package:cheapest_go_mobile/shared/components/code_entry.dart';
 import 'package:cheapest_go_mobile/shared/lib/env.dart';
 
 class RegisterView extends StatefulWidget {
@@ -26,7 +27,10 @@ class _RegisterViewState extends State<RegisterView> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => authStore.clearError());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      authStore.clearError();
+      authStore.restorePendingSignup();
+    });
     // The password checklist redraws as the password changes.
     _passwordController.addListener(() => setState(() {}));
   }
@@ -54,7 +58,8 @@ class _RegisterViewState extends State<RegisterView> {
       // So a failure speaks the screen's language rather than the server's (#75).
       t: AppLocalizations.of(context)!,
     );
-    if (ok && mounted) {
+    // Signed in already only in a mock build; otherwise the code step takes over from here.
+    if (ok && mounted && authStore.isAuthenticated) {
       context.go('/');
     }
   }
@@ -67,6 +72,7 @@ class _RegisterViewState extends State<RegisterView> {
       body: ListenableBuilder(
         listenable: authStore,
         builder: (context, _) {
+          if (authStore.pendingSignup case final pending?) return _SignupCode(pending: pending);
           final loading = authStore.isLoading;
           return SafeArea(
             child: SingleChildScrollView(
@@ -204,9 +210,51 @@ class _RegisterViewState extends State<RegisterView> {
   }
 }
 
+/// Sign-up, step two: the code from the email, V2's `SignupCode`.
+class _SignupCode extends StatelessWidget {
+  const _SignupCode({required this.pending});
+
+  final PendingSignup pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AuthHeader(title: t.auth_code_title, subtitle: t.mobile_auth_codeSentTo(pending.email)),
+            const SizedBox(height: 24),
+            CodeEntry(
+              sentAt: pending.sentAt,
+              confirmLabel: t.auth_code_finishSignup,
+              onConfirm: (code) async {
+                await authStore.confirmSignup(code);
+                if (context.mounted) context.go('/');
+              },
+              onResend: authStore.resendSignup,
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: authStore.cancelSignup,
+                icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                label: Text(t.auth_code_changeEmail),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// "By signing up you agree to our Terms and Privacy." V2 puts this under the button with both
-/// documents linked. V2 writes the joining "and" as a literal; the terms gate's own connector
-/// is the translated form of the same word, so a Korean screen does not read "and".
+/// documents linked. The joining word is the terms gate's connector, which carries its own
+/// spacing: a Korean particle joins the word before it.
 class _AgreeLine extends StatefulWidget {
   const _AgreeLine({required this.enabled});
 
