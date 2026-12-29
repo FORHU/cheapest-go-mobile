@@ -7,6 +7,7 @@ import 'package:cheapest_go_mobile/features/flights/api/flights_api.dart';
 import 'package:cheapest_go_mobile/features/flights/views/flight_checkout_view.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
+import 'package:cheapest_go_mobile/shared/lib/env.dart';
 
 import '../../test_helpers.dart';
 import '../checkout_fakes.dart' show FakePaymentGateway;
@@ -197,7 +198,7 @@ void main() {
     final booked = api.books.single;
     expect(booked['offerId'], 'off_duffel');
     expect(booked['displayCurrency'], 'PHP');
-    expect(booked['phoneCode'], '+63');
+    expect(booked['phoneCode'], brandDialCode);
     // The language the booking email should be written in, as app-v2 sends it since Dec 11.
     expect(booked['locale'], 'en');
     final pax = (booked['passengers'] as List).single as Map;

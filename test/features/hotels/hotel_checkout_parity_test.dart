@@ -6,6 +6,7 @@ import 'package:cheapest_go_mobile/features/auth/stores/auth_store.dart';
 import 'package:cheapest_go_mobile/features/hotels/api/checkout_api.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/hotel_checkout_view.dart';
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
+import 'package:cheapest_go_mobile/shared/lib/env.dart';
 import 'package:cheapest_go_mobile/shared/payments/payment_gateway.dart';
 import 'package:cheapest_go_mobile/shared/stores/trip_search_store.dart';
 
@@ -100,7 +101,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await fillHolderAndGuest(tester);
-    expect(find.text('+63'), findsOneWidget);
+    // The brand's own country to start with, as V2's form does: Korea on AirangGo.
+    expect(find.text(brandDialCode), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).at(3), '12');
     await continueToPayment(tester);
     expect(find.text('Phone number must contain digits only'), findsOneWidget);
@@ -109,7 +111,7 @@ void main() {
     await continueToPayment(tester);
     await tester.tap(find.textContaining('Pay ₱'));
     await tester.pumpAndSettle();
-    expect(api.sent['createPayment']!['holderPhone'], '+63 9171234567');
+    expect(api.sent['createPayment']!['holderPhone'], '$brandDialCode 9171234567');
   });
 
   testWidgets('a price that moved is agreed to before anything else', (tester) async {

@@ -1,18 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:cheapest_go_mobile/shared/search/destinations_api.dart';
+import 'package:cheapest_go_mobile/shared/search/popular_destinations.dart';
 import 'package:cheapest_go_mobile/shared/stores/trip_search_store.dart';
 
-/// "bali-indonesia" → "Bali Indonesia", as V2's `slugToDestination` names the search.
-String destinationFromSlug(String slug) => slug
-    .split('-')
-    .where((w) => w.isNotEmpty)
-    .map((w) => w[0].toUpperCase() + w.substring(1))
-    .join(' ');
-
-/// V2's `/destinations/:slug`: stays in that place, for tomorrow to three nights later, for two
-/// adults, as V2's destination page searches them.
+/// V2's `/destinations/:slug`: stays in that place, from the next Friday to the Sunday, for
+/// two adults, as V2's destination page searches them.
 ///
 /// The app already has the page that shows that search, so this sets the search up and opens
 /// it, rather than drawing a second copy of the results.
@@ -33,12 +26,12 @@ class _DestinationLandingViewState extends State<DestinationLandingView> {
         // happen while the router is still building this one.
         WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            final place = destinationFromSlug(widget.slug);
-            if (place.isEmpty) return context.go('/');
-            final today = DateUtils.dateOnly(DateTime.now());
+            final place = destinationForSlug(widget.slug);
+            if (place == null) return context.go('/');
+            final (checkIn, checkOut) = defaultStay();
             tripSearchStore
-                ..setDestination(DestinationSuggestion(id: place, kind: DestinationKind.city, name: place))
-                ..setDates(today.add(const Duration(days: 1)), today.add(const Duration(days: 4)))
+                ..setDestination(place)
+                ..setDates(checkIn, checkOut)
                 ..setAdults(2)
                 ..setChildren(0);
             context.go('/hotels');

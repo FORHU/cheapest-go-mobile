@@ -29,6 +29,7 @@ class TripSearchStore extends ChangeNotifier {
   DestinationSuggestion? _destination;
   late DateTime _checkIn;
   late DateTime _checkOut;
+  DateTime? _flightReturn;
   int _adults = 2;
   int _children = 0;
   SearchMode _mode = SearchMode.stays;
@@ -40,6 +41,10 @@ class TripSearchStore extends ChangeNotifier {
   String get originCode => _originCode;
   DateTime get checkIn => _checkIn;
   DateTime get checkOut => _checkOut;
+
+  /// The day a flight comes back, on a round trip. Null on a one-way, and once the dates are
+  /// changed for something else: [checkOut] always holds a day, so it cannot say which it is.
+  DateTime? get flightReturn => _flightReturn;
   int get adults => _adults;
   int get children => _children;
   SearchMode get mode => _mode;
@@ -87,6 +92,14 @@ class TripSearchStore extends ChangeNotifier {
     if (!end.isAfter(start)) end = start.add(const Duration(days: 1));
     _checkIn = start;
     _checkOut = end;
+    _flightReturn = null;
+    notifyListeners();
+  }
+
+  /// The dates of a flight: the day out, and the day back when there is one.
+  void setFlightDates(DateTime departure, [DateTime? back]) {
+    setDates(departure, back ?? departure);
+    _flightReturn = back == null ? null : dateOnly(back);
     notifyListeners();
   }
 

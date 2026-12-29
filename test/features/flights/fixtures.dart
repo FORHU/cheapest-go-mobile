@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cheapest_go_mobile/features/flights/api/flights_api.dart';
 import 'package:cheapest_go_mobile/features/flights/models/flight_fare.dart';
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
@@ -69,6 +71,39 @@ Map<String, dynamic> offerJson({
   };
 }
 
+/// MNL → ICN and back as one offer, both flights in it, as Duffel sells a round trip.
+FlightFare roundTripOffer({
+  required String id,
+  required double total,
+  String out = 'PR466',
+  String outAt = '08:00',
+  String back = 'PR467',
+  String backAt = '13:00',
+  bool refundable = false,
+  String? terminal,
+}) {
+  final json = offerJson(id: id, total: total, refundable: refundable);
+  Map<String, dynamic> flight(int slice, String from, String to, String day, String at, String number) {
+    final seg = Map<String, dynamic>.of((json['segments'] as List).first as Map<String, dynamic>);
+    final arrive = '${(int.parse(at.substring(0, 2)) + 4).toString().padLeft(2, '0')}${at.substring(2)}';
+    return seg
+      ..['segmentIndex'] = slice
+      ..['origin'] = from
+      ..['destination'] = to
+      ..['flightNumber'] = number
+      ..['departure'] = {'airport': from, 'time': '${day}T$at:00', 'terminal': ?terminal}
+      ..['arrival'] = {'airport': to, 'time': '${day}T$arrive:00'};
+  }
+
+  json['segments'] = [
+    flight(0, 'MNL', 'ICN', '2099-12-03', outAt, out),
+    flight(1, 'ICN', 'MNL', '2099-12-10', backAt, back),
+  ];
+  json['sliceDurations'] = [240, 250];
+  json['totalDuration'] = 490;
+  return FlightFare.tryParse(json)!;
+}
+
 List<FlightFare> sampleOffers() => [
   FlightFare.tryParse(
     offerJson(
@@ -113,6 +148,12 @@ class FakeFlightsApi extends FlightsApi {
   List<FlightFare> offers;
   bool providersFailed;
   RevalidateResult revalidateResult;
+
+  /// What the airline answers for one offer, by its id; [revalidateResult] for any other.
+  final revalidateFor = <String, RevalidateResult>{};
+
+  /// Held open until completed, for the wait while returns are checked.
+  Completer<void>? holdRevalidate;
   ApiError? bookError;
   bool offerGone;
   ApiError? confirmError;
@@ -156,7 +197,8 @@ class FakeFlightsApi extends FlightsApi {
   @override
   Future<RevalidateResult> revalidate(FlightFare offer) async {
     revalidated.add(offer.offerId);
-    return revalidateResult;
+    if (holdRevalidate case final hold?) await hold.future;
+    return revalidateFor[offer.offerId] ?? revalidateResult;
   }
 
   @override

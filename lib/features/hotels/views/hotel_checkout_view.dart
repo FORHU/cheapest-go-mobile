@@ -112,7 +112,7 @@ class _HotelCheckoutViewState extends State<HotelCheckoutView> {
     late final List<(TextEditingController, TextEditingController, TextEditingController)> _kids;
 
     /// The dial code kept apart from the number, as V2's phone control keeps it. V2's default.
-    String _phoneCode = '+63';
+    String _phoneCode = brandDialCode;
 
     /// The supplier answered with a different price, and the traveller has said they will go on
     /// at it. Until they do, nothing moves forward — V2's `PriceMovedPanel`.

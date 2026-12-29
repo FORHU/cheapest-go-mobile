@@ -28,3 +28,20 @@ bool get golfVisible => golfVisibleIn(env.appEnv);
 /// the reason the rule is separated from the reading of it rather than tested through a
 /// mutable global nothing else needs.
 bool golfVisibleIn(AppEnvironment appEnv) => appEnv != AppEnvironment.production;
+
+/// Airport lounges (LoungePair): on the flight results, on the page that compares an airport's, on
+/// a flight's confirmation and on its page under Trips, and the Lounges tab on the home page.
+///
+/// A build says when it shows them, with `--dart-define=SHOW_LOUNGES=true` or `false`, because they
+/// also need an api-v2 with `LOUNGE_PROVIDER=loungepair` behind them. Left out, a production build
+/// hides them and any other shows them. The web half is `loungesVisible()` in app-v2, read from
+/// `NEXT_PUBLIC_SHOW_LOUNGES`: switch the two together.
+bool get loungesVisible =>
+    loungesVisibleIn(env.appEnv, const String.fromEnvironment('SHOW_LOUNGES'));
+
+/// The rule on its own, so it can be asserted for every environment.
+bool loungesVisibleIn(AppEnvironment appEnv, String shown) => switch (shown) {
+    'true' => true,
+    'false' => false,
+    _ => appEnv != AppEnvironment.production,
+};

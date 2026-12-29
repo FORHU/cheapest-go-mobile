@@ -1,7 +1,7 @@
 // GENERATED — do not edit by hand.
 //
 // Tailwind's type, radius and spacing scales.
-// Mirrored from FORHU/cheapestgo-app-v2 at 3ee04b87802793656de31b7cf23f6d6789563aca
+// Mirrored from FORHU/cheapestgo-app-v2 at d00fc22b389ca2dcdb82868684fe270e504114e8
 // Regenerate with: dart run tools/sync_design.dart
 // See docs/adr/0002-tokens-and-copy-are-generated-from-a-pinned-v2-commit.md
 

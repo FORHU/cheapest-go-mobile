@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:cheapest_go_mobile/features/profile/components/confirm_email_box.dart';
+import 'package:cheapest_go_mobile/features/profile/components/delete_account_section.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
+import 'package:cheapest_go_mobile/shared/account/account_details.dart';
 import 'package:cheapest_go_mobile/shared/account/account_preferences.dart';
 import 'package:cheapest_go_mobile/shared/alerts/price_alerts.dart';
 import 'package:cheapest_go_mobile/shared/saved/saved_trip.dart';
@@ -27,6 +30,7 @@ class AccountView extends StatelessWidget {
         required this.email,
         required this.displayName,
         required this.onChangePassword,
+        required this.onDeleted,
         this.isAdmin = false,
         this.initialTab = 0,
         super.key,
@@ -38,6 +42,9 @@ class AccountView extends StatelessWidget {
 
     /// Sends the reset link to [email]. Supplied by the app layer, which owns the auth API.
     final Future<void> Function() onChangePassword;
+
+    /// The account has been deleted: signs this device out and leaves. Supplied by the app layer.
+    final VoidCallback onDeleted;
 
     /// 0 Profile, 1 Preferences, 2 Saved, 3 Alerts.
     final int initialTab;
@@ -97,6 +104,7 @@ class AccountView extends StatelessWidget {
                                         displayName: displayName,
                                         isAdmin: isAdmin,
                                         onChangePassword: onChangePassword,
+                                        onDeleted: onDeleted,
                                     ),
                                     const _PreferencesTab(),
                                     const _SavedTab(),
@@ -114,12 +122,13 @@ class AccountView extends StatelessWidget {
 // ─── Profile ──────────────────────────────────────────────────────────────────
 
 class _ProfileTab extends StatefulWidget {
-    const _ProfileTab({required this.email, required this.displayName, required this.isAdmin, required this.onChangePassword});
+    const _ProfileTab({required this.email, required this.displayName, required this.isAdmin, required this.onChangePassword, required this.onDeleted});
 
     final String email;
     final String displayName;
     final bool isAdmin;
     final Future<void> Function() onChangePassword;
+    final VoidCallback onDeleted;
 
     @override
     State<_ProfileTab> createState() => _ProfileTabState();
@@ -129,6 +138,32 @@ class _ProfileTabState extends State<_ProfileTab> {
     bool _sending = false;
     bool _sent = false;
     String? _error;
+
+    bool? _hasPassword;
+    bool _confirmEmail = false;
+    bool _deleted = false;
+
+    @override
+    void initState() {
+        super.initState();
+        _loadDetails();
+    }
+
+    /// Whether there is a password to ask for, and an address still to confirm. Unknown is taken
+    /// as "has a password": asking for one the API does not need costs a field, while not asking
+    /// for one it does need costs a refused request.
+    Future<void> _loadDetails() async {
+        try {
+            final d = await accountDetailsApi.get();
+            if (!mounted) return;
+            setState(() {
+                _hasPassword = d.hasPassword != false;
+                _confirmEmail = d.emailVerified == false;
+            });
+        } catch (_) {
+            if (mounted) setState(() => _hasPassword = true);
+        }
+    }
 
     String get _initials {
         final source = widget.displayName.trim().isNotEmpty ? widget.displayName.trim() : widget.email;
@@ -157,6 +192,24 @@ class _ProfileTabState extends State<_ProfileTab> {
     Widget build(BuildContext context) {
         final t = AppLocalizations.of(context)!;
         final c = context.colors;
+
+        if (_deleted) {
+            return ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                    Semantics(
+                        liveRegion: true,
+                        child: Text(t.account_deleteAccount_doneTitle,
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(t.account_deleteAccount_doneBody, style: TextStyle(fontSize: 14, color: c.textMuted)),
+                    const SizedBox(height: 16),
+                    // Signing out here would close this page, and this message with it.
+                    FilledButton(onPressed: widget.onDeleted, child: Text(t.account_deleteAccount_home)),
+                ],
+            );
+        }
 
         return ListView(
             padding: const EdgeInsets.all(20),
@@ -189,6 +242,10 @@ class _ProfileTabState extends State<_ProfileTab> {
                 _Field(label: t.auth_signIn_emailLabel, value: widget.email),
                 const SizedBox(height: 14),
                 _Field(label: t.account_profile_displayName, value: widget.displayName.isEmpty ? '—' : widget.displayName),
+                if (_confirmEmail) ...[
+                    const SizedBox(height: 24),
+                    ConfirmEmailBox(email: widget.email),
+                ],
                 const SizedBox(height: 24),
                 Text(t.account_profile_password,
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textMuted)),
@@ -212,6 +269,11 @@ class _ProfileTabState extends State<_ProfileTab> {
                             child: Text(_error!, style: const TextStyle(fontSize: 13, color: TwPalette.red600)),
                         ),
                 ],
+                const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Divider(height: 1)),
+                DeleteAccountSection(
+                    hasPassword: _hasPassword,
+                    onDeleted: () => setState(() => _deleted = true),
+                ),
             ],
         );
     }

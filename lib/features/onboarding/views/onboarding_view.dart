@@ -299,7 +299,7 @@ class _OnboardingViewState extends State<OnboardingView> {
           AuthTextField(
             controller: _phone,
             label: t.onboarding_phone,
-            hintText: '+639171234567',
+            hintText: brandPhoneExample,
             keyboardType: TextInputType.phone,
             icon: Icons.phone_outlined,
             validator: (v) => _optional(v, _validatePhone, t),
@@ -406,7 +406,7 @@ class _OnboardingViewState extends State<OnboardingView> {
 
   String? _validatePhone(String v, AppLocalizations t) {
     final cleaned = v.replaceAll(RegExp(r'[\s\-().]'), '');
-    return RegExp(r'^\+\d{7,15}$').hasMatch(cleaned) ? null : t.onboarding_phoneFormat;
+    return RegExp(r'^\+\d{7,15}$').hasMatch(cleaned) ? null : t.onboarding_phoneFormat(brandPhoneExample);
   }
 
   String? _validateNationality(String v, AppLocalizations t) {

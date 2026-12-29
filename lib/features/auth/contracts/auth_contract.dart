@@ -59,6 +59,33 @@ class AuthUser {
       };
 }
 
+/// A sign-up waiting for the code from the person's email.
+class PendingSignup {
+  const PendingSignup({required this.token, required this.email, required this.sentAt});
+
+  final String token;
+  final String email;
+
+  /// When the last code went, which the wait before another is counted from.
+  final DateTime sentAt;
+
+  /// api-v2 keeps an unfinished sign-up for a day.
+  bool get isStale => DateTime.now().difference(sentAt) > const Duration(hours: 24);
+
+  PendingSignup sentAgain() => PendingSignup(token: token, email: email, sentAt: DateTime.now());
+
+  Map<String, dynamic> toJson() => {'token': token, 'email': email, 'sentAt': sentAt.millisecondsSinceEpoch};
+
+  static PendingSignup? tryParse(Object? json) {
+    if (json is! Map || json['token'] is! String || json['email'] is! String || json['sentAt'] is! int) return null;
+    return PendingSignup(
+      token: json['token'] as String,
+      email: json['email'] as String,
+      sentAt: DateTime.fromMillisecondsSinceEpoch(json['sentAt'] as int),
+    );
+  }
+}
+
 class RegisterInput {
   const RegisterInput({
     required this.email,

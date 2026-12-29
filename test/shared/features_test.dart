@@ -31,4 +31,16 @@ void main() {
     final hidden = AppEnvironment.values.where((e) => !golfVisibleIn(e));
     expect(hidden, [AppEnvironment.production]);
   });
+
+  group('airport lounges', () {
+    test('a build that says nothing hides them in production alone, as the web does', () {
+      expect(loungesVisibleIn(AppEnvironment.production, ''), isFalse);
+      expect(loungesVisibleIn(AppEnvironment.staging, ''), isTrue);
+    });
+
+    test('a build that says so is taken at its word', () {
+      expect(loungesVisibleIn(AppEnvironment.production, 'true'), isTrue);
+      expect(loungesVisibleIn(AppEnvironment.staging, 'false'), isFalse);
+    });
+  });
 }

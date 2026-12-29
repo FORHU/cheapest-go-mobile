@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import 'package:cheapest_go_mobile/features/home/components/stage_chrome.dart';
 import 'package:cheapest_go_mobile/features/home/components/step_parts.dart';
@@ -337,13 +338,17 @@ class _StepSearchState extends State<StepSearch>
   /// answer rather than a control that has gone quiet on them (#78).
   bool get _offered => !_isPlaceStep || _query.text.trim().isNotEmpty;
 
+  bool get _wantsReturn => widget.mode == StepMode.flights && _roundTrip == true;
+  bool get _hasReturn => _dates != null && _dates!.end.isAfter(_dates!.start);
+
   bool get _answered => switch (_step) {
     _StepId.trip => _roundTrip != null,
     _StepId.where => _place != null,
     _StepId.from => _origin != null,
     _StepId.to => _destination != null,
-    // V2 says so outright: optional, and it will pick dates for you.
-    _StepId.when => true,
+    // Optional, V2 says so outright, and it will pick dates for you. Except on a round trip:
+    // without its return it is searched, and sold, as one way.
+    _StepId.when => !_wantsReturn || _hasReturn,
     _StepId.who => true,
   };
 
@@ -383,11 +388,15 @@ class _StepSearchState extends State<StepSearch>
 
   void _finish() {
     final store = tripSearchStore;
-    if (_dates != null) store.setDates(_dates!.start, _dates!.end);
+    if (_dates != null && widget.mode == StepMode.flights) {
+      store.setFlightDates(_dates!.start, _wantsReturn ? _dates!.end : null);
+    } else if (_dates != null) {
+      store.setDates(_dates!.start, _dates!.end);
+    }
     store.setAdults(_adults);
+    store.setChildren(_children);
 
     if (widget.mode == StepMode.stays) {
-      store.setChildren(_children);
       final place = _place!;
       if (place.isHotel) {
         context.go(Uri(path: '/hotels', queryParameters: {
@@ -406,7 +415,13 @@ class _StepSearchState extends State<StepSearch>
 
   /// The line under the button: what has been chosen, or that this step can be skipped.
   String? _note(AppLocalizations t) {
-    if (_step == _StepId.when) return t.search_steps_datesOptional;
+    if (_step == _StepId.when) {
+      if (!_wantsReturn) return t.search_steps_datesOptional;
+      if (_dates == null) return t.search_steps_pickBothDates;
+      final day = DateFormat.MMMd(Localizations.localeOf(context).toString());
+      return '${day.format(_dates!.start)} → '
+          '${_hasReturn ? day.format(_dates!.end) : t.search_steps_pickReturnDate}';
+    }
     final chosen = switch (_step) {
       _StepId.where => _place,
       _StepId.from => _origin,

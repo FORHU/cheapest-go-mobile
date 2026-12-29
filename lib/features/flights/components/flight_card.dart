@@ -9,6 +9,7 @@ import 'package:cheapest_go_mobile/features/flights/components/flight_itinerary.
 import 'package:cheapest_go_mobile/features/flights/lib/filter_offers.dart';
 import 'package:cheapest_go_mobile/shared/utils/format.dart';
 import 'package:cheapest_go_mobile/features/flights/lib/flight_utils.dart';
+import 'package:cheapest_go_mobile/features/flights/lib/round_trip.dart';
 import 'package:cheapest_go_mobile/features/flights/models/flight_fare.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/saved/saved_trips_store.dart';
@@ -32,6 +33,8 @@ class FlightCard extends StatefulWidget {
     required this.onSelect,
     this.highlight,
     this.checkingPrice = false,
+    this.leg,
+    this.lounges,
     super.key,
   });
 
@@ -42,6 +45,13 @@ class FlightCard extends StatefulWidget {
 
   /// The fare is being checked with the airline before checkout.
   final bool checkingPrice;
+
+  /// Which flight of a round trip [offer] shows (`offerLeg`): its price is the whole trip's, and
+  /// on the outbound the lowest there is, since the return is still to choose.
+  final FlightLeg? leg;
+
+  /// The lounges in the terminal it leaves from, at the card's foot (`FlightCardLounges`).
+  final Widget? lounges;
 
   @override
   State<FlightCard> createState() => _FlightCardState();
@@ -170,7 +180,8 @@ class _FlightCardState extends State<FlightCard> {
                             : t.flights_filters_fastest,
                       ),
                     ],
-                    _SaveFlight(
+                    // Not on a return: saved alone, it would read as a one-way home at the trip's price.
+                    if (widget.leg != FlightLeg.inbound) _SaveFlight(
                       offer: offer,
                       title: '${primary.origin} → ${last.destination} · '
                           '${(primary.departure?.time ?? '').length >= 10 ? primary.departure!.time!.substring(0, 10) : ''}',
@@ -290,6 +301,11 @@ class _FlightCardState extends State<FlightCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            if (widget.leg == FlightLeg.outbound)
+                              Text(
+                                t.flights_roundTrip_from,
+                                style: TextStyle(fontSize: 12, color: skin.muted),
+                              ),
                             Text(
                               widget.money(perPerson, offer.price.currency),
                               maxLines: 1,
@@ -300,6 +316,11 @@ class _FlightCardState extends State<FlightCard> {
                                 color: skin.title,
                               ),
                             ),
+                            if (widget.leg != null)
+                              Text(
+                                t.flights_roundTrip_priceNote,
+                                style: TextStyle(fontSize: 11, color: skin.muted),
+                              ),
                             const SizedBox(height: 2),
                             GestureDetector(
                               onTap: () =>
@@ -366,6 +387,7 @@ class _FlightCardState extends State<FlightCard> {
                     ),
                   ),
           ),
+          ?widget.lounges,
         ],
       ),
     );

@@ -18,6 +18,8 @@ import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
 import 'package:cheapest_go_mobile/shared/errors/error_router.dart';
 import 'package:cheapest_go_mobile/shared/lib/env.dart';
 import 'package:cheapest_go_mobile/shared/lib/receipt_url.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounge_rules.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounge_widgets.dart';
 import 'package:cheapest_go_mobile/shared/payments/payment_gateway.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 
@@ -78,7 +80,7 @@ class _FlightCheckoutViewState extends State<FlightCheckoutView> {
   bool _tripOpen = false;
   final _scroll = ScrollController();
   late final List<PassengerInfo> _passengers = passengersFor(adults: _adults, children: _children, infants: _infants);
-  String _phoneCode = '+63';
+  String _phoneCode = brandDialCode;
   Map<String, String> _errors = const {};
 
   /// The airline's yes, once the card is paid.
@@ -705,11 +707,43 @@ class _FlightCheckoutViewState extends State<FlightCheckoutView> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: c.faint),
               ),
+              // Once the flight is paid for: the lounges at the airports it leaves from.
+              BookedLounges(
+                departures: _departures,
+                frame: (context, title, body) => Padding(
+                  padding: const EdgeInsets.only(top: 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(height: 1, color: c.cardLine),
+                      const SizedBox(height: 20),
+                      Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.title)),
+                      const SizedBox(height: 2),
+                      body,
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// The first flight of each way of the trip just booked.
+  List<BookedDeparture> get _departures {
+    final slices = groupSegmentsBySlice(_offer?.segments ?? const []);
+    return [
+      for (final (i, slice) in slices.indexed)
+        BookedDeparture(
+          airport: slice.segments.first.origin,
+          destination: slice.segments.first.destination,
+          leavesAt: DateTime.tryParse(slice.segments.first.departure?.time ?? ''),
+          terminal: slice.segments.first.departure?.terminal,
+          home: slices.length == 2 && i == 1,
+        ),
+    ];
   }
 
   Future<void> _openReceipt(String bookingId) async {
