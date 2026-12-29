@@ -10,6 +10,7 @@ import 'package:cheapest_go_mobile/shared/flags/features.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/brand/ago_logo_motion.dart';
 import 'package:cheapest_go_mobile/app/router/v2_bottom_nav.dart';
+import 'package:cheapest_go_mobile/features/lounges/views/lounges_view.dart';
 import 'package:cheapest_go_mobile/features/onboarding/stores/onboarding_store.dart';
 import 'package:cheapest_go_mobile/features/onboarding/views/onboarding_view.dart';
 import 'package:cheapest_go_mobile/features/ai_chat/views/ai_chat_view.dart';
@@ -139,6 +140,12 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
         GoRoute(
           path: '/destinations/:slug',
           builder: (_, state) => DestinationLandingView(slug: state.pathParameters['slug'] ?? ''),
+        ),
+        // V2's lounges page: an airport's passes, from a flight card or the home page's own tab.
+        GoRoute(
+          path: '/lounges',
+          redirect: (_, _) => loungesVisible ? null : '/',
+          builder: (_, state) => LoungesView(params: state.uri.queryParameters),
         ),
         // Closed where golf is not on sale, the way the segment and the Stay & Play half are.
         // Hiding the ways in only stops people finding it; this is what stops a deep link, a

@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cheapest_go_mobile/features/flights/api/flights_api.dart';
 import 'package:cheapest_go_mobile/features/flights/components/chosen_outbound.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_card.dart';
+import 'package:cheapest_go_mobile/features/flights/components/flight_card_lounges.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_chrome.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_filters_sheet.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_status.dart';
@@ -22,6 +23,9 @@ import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_overlay.dart';
 import 'package:cheapest_go_mobile/shared/errors/api_error.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounge_rules.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounge_widgets.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounges_api.dart';
 import 'package:cheapest_go_mobile/shared/saved/saved_trips_store.dart';
 import 'package:cheapest_go_mobile/shared/stores/ui_store.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
@@ -95,6 +99,9 @@ class _FlightSearchViewState extends State<FlightSearchView> {
 
   /// The link's own note, put away once the traveller has picked again.
   bool _fareGoneRead = false;
+
+  /// The one card whose lounges are open.
+  String? _openLounges;
 
   /// The outbound picked on a round trip (`outboundKey`), or null while it is still to choose.
   String? _outbound;
@@ -490,6 +497,40 @@ class _FlightSearchViewState extends State<FlightSearchView> {
     context.push(location);
   }
 
+  // ── The lounges at each flight's own terminal ──
+
+  /// Where the flights on show leave from. Nothing on the way back: the lounges there belong to an
+  /// airport the traveller has not reached yet, and the trip's own page shows them.
+  LoungesAsked _loungesAsked(List<FlightFare> offers) => LoungesAsked(
+    _leg == FlightLeg.inbound
+        ? const []
+        : departureAirports([
+            for (final o in offers)
+              if (o.segments.isNotEmpty) o.segments.first.origin,
+          ]),
+    origin: resolveIata(_query.origin),
+    destination: resolveIata(_query.destination),
+  );
+
+  Widget? _loungesFor(FlightFare offer, LoungesState state) {
+    if (state is! LoungesReady || _leg == FlightLeg.inbound || offer.segments.isEmpty) return null;
+    final first = groupSegmentsBySlice(offer.segments).first.segments.first;
+    final found = terminalLounges(state.airports, first.origin, first.departure?.terminal);
+    if (found == null) return null;
+    // The compare page is for the airport searched from, not a city's other airports.
+    final comparable = first.origin == resolveIata(_query.origin) && found.at.lounges.length > 1;
+    return FlightCardLounges(
+      found: found,
+      open: _openLounges == offer.offerId,
+      onToggle: () => setState(() => _openLounges = _openLounges == offer.offerId ? null : offer.offerId),
+      onCompare: comparable
+          ? () => context.push(
+              Uri(path: '/lounges', queryParameters: {..._query.toParams(), 'airport': first.origin}).toString(),
+            )
+          : null,
+    );
+  }
+
   Future<void> _openFilters(List<FlightFare> all, List<FlightFare> Function() filtered) async {
     setState(() => _filtersOpen = true);
     final chosen = _filters;
@@ -626,7 +667,9 @@ class _FlightSearchViewState extends State<FlightSearchView> {
               ),
 
               Expanded(
-                child: CustomScrollView(
+                child: LoungesBuilder(
+                  asked: _loungesAsked(filtered),
+                  builder: (context, lounges) => CustomScrollView(
                   controller: _scroll,
                   slivers: [
                     SliverPadding(
@@ -663,11 +706,12 @@ class _FlightSearchViewState extends State<FlightSearchView> {
                                 action: (t.flights_results_tryAnother, () => context.go('/')),
                               ),
                             ),
-                          if (!failed) ..._results(t, skin, filtered, highlights, loading),
+                          if (!failed) ..._results(t, skin, filtered, highlights, loading, lounges),
                         ],
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             ],
@@ -685,6 +729,7 @@ class _FlightSearchViewState extends State<FlightSearchView> {
     List<FlightFare> filtered,
     Map<FlightFare, OfferHighlight> highlights,
     bool loading,
+    LoungesState lounges,
   ) {
     final dark = skin == FlightSkin.dark;
     final shown = filtered.take(_visible).toList();
@@ -875,6 +920,7 @@ class _FlightSearchViewState extends State<FlightSearchView> {
             checkingPrice: _checking == o.offerId,
             leg: _leg,
             onSelect: _pick,
+            lounges: _loungesFor(o, lounges),
           ),
           const SizedBox(height: 16),
         ],

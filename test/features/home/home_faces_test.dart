@@ -28,7 +28,7 @@ void main() {
         await tester.pump();
     }
 
-    for (final face in ['Stays', 'Flights', 'Golf']) {
+    for (final face in ['Stays', 'Flights', 'Golf', 'Lounges']) {
         testWidgets('the $face face opens without throwing', (tester) async {
             await pumpHome(tester);
 

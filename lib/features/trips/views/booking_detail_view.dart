@@ -12,6 +12,8 @@ import 'package:cheapest_go_mobile/features/trips/models/trip_booking.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/components/app_buttons.dart';
 import 'package:cheapest_go_mobile/shared/errors/error_router.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounge_rules.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounge_widgets.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/app_colors.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 import 'package:cheapest_go_mobile/shared/utils/format.dart';
@@ -280,6 +282,27 @@ class _Body extends StatelessWidget {
 
     // ── Flight ────────────────────────────────────────────────────────────────
 
+    /// The airports this trip has yet to leave: once the traveller has flown out only the way home
+    /// is left, and after that none.
+    List<BookedDeparture> _stillToLeave(FlightTripBooking b) {
+        final ways = <int, FlightSegment>{};
+        for (final s in b.segments) {
+            ways.putIfAbsent(s.itineraryIndex, () => s);
+        }
+        final firsts = [for (final i in ways.keys.toList()..sort()) ways[i]!];
+        final now = DateTime.now();
+        return [
+            for (final (i, s) in firsts.indexed)
+                BookedDeparture(
+                    airport: s.origin,
+                    destination: s.destination,
+                    leavesAt: s.departure,
+                    terminal: s.originTerminal,
+                    home: firsts.length == 2 && i == 1,
+                ),
+        ].where((d) => isStillAhead(d, now)).toList();
+    }
+
     List<Widget> _flight(BuildContext context, FlightTripBooking b) => [
         if (b.segments.isNotEmpty)
             _Panel(
@@ -288,6 +311,11 @@ class _Body extends StatelessWidget {
                 children: [
                     for (final leg in b.segments) _Leg(segment: leg, t: t),
                 ],
+            ),
+        if (!_isCancelled(b.status))
+            BookedLounges(
+                departures: _stillToLeave(b),
+                frame: (_, title, body) => _Panel(title: title, icon: Icons.weekend_outlined, children: [body]),
             ),
         if (b.passengers.isNotEmpty)
             _Panel(

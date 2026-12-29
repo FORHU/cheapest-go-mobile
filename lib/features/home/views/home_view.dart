@@ -8,6 +8,8 @@ import 'package:cheapest_go_mobile/features/home/components/step_search.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/flags/features.dart';
 import 'package:cheapest_go_mobile/shared/lib/env.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounge_rules.dart';
+import 'package:cheapest_go_mobile/shared/lounges/lounge_search.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_palette.dart';
 import 'package:cheapest_go_mobile/shared/theme/tokens/generated/tw_scale.dart';
@@ -31,13 +33,18 @@ class HomeView extends StatefulWidget {
 }
 
 /// The faces of the one visible Stage, in V2's order.
-enum _Face { stays, flights, golf }
+enum _Face { stays, flights, golf, lounges }
 
-/// The faces this build offers. Golf is built but not on sale in production — see
-/// `golfVisible`. Dropped from the segments rather than disabled: a tab that cannot be
-/// pressed invites the question the hiding exists to avoid.
-List<_Face> get _faces =>
-    golfVisible ? _Face.values : _Face.values.where((f) => f != _Face.golf).toList();
+/// The faces this build offers. Golf is built but not on sale in production, and lounges show
+/// where the web shows them — see `golfVisible` and `loungesVisible`. Dropped from the segments
+/// rather than disabled: a tab that cannot be pressed invites the question the hiding exists to
+/// avoid.
+List<_Face> get _faces => [
+    _Face.stays,
+    _Face.flights,
+    if (golfVisible) _Face.golf,
+    if (loungesVisible) _Face.lounges,
+];
 
 class _HomeViewState extends State<HomeView> {
     _Face _face = _Face.stays;
@@ -91,6 +98,12 @@ class _HomeViewState extends State<HomeView> {
                                                     key: ValueKey('stays'), mode: StepMode.stays),
                                                 _Face.flights => const StepSearch(
                                                     key: ValueKey('flights'), mode: StepMode.flights),
+                                                _Face.lounges => LoungeSearchForm(
+                                                    onDark: true,
+                                                    onSearch: ({required airport, required landing, required people}) =>
+                                                        context.push(loungeSearchPath(
+                                                            airport: airport, landing: landing, people: people)),
+                                                ),
                                                 _Face.golf => _GolfPanel(t: t),
                                             },
                                         ),
@@ -121,6 +134,11 @@ class _Showcase extends StatelessWidget {
                 colors: [Color(0xFF0B1222), Color(0xFF132A46), Color(0xFF2B3F52)],
                 stops: [0, 0.45, 1],
             ),
+            _Face.lounges => const LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Color(0xFF140F0A), Color(0xFF3A2817), Color(0xFF7A5634)],
+                stops: [0, 0.55, 1],
+            ),
             _Face.flights => const LinearGradient(
                 begin: Alignment.topCenter, end: Alignment.bottomCenter,
                 colors: [Color(0xFF0A1A3A), Color(0xFF17457E), Color(0xFF4A8FC7)],
@@ -140,6 +158,8 @@ class _Showcase extends StatelessWidget {
                 for (final (mode, photo, strength) in const [
                     (_Face.stays, 'downtown-dusk', 0.85),
                     (_Face.flights, 'airport-dusk', 0.95),
+                    // Fainter than V2 draws it: its sky is pale, and here the hero is over it.
+                    (_Face.lounges, 'airport-lounge', 0.55),
                 ])
                     AnimatedOpacity(
                         duration: duration,
@@ -233,11 +253,9 @@ class _Hero extends StatelessWidget {
     );
 }
 
-/// Stays · Flights · Golf. Three, so each has a place of its own and moving between any two
-/// of them is a single tap.
-/// Stays · Flights · Golf, as one glass group with the chosen segment filled.
+/// Stays · Flights · Golf · Lounges, as one glass group with the chosen segment filled.
 ///
-/// V2 draws these as a single dark pill holding three segments, not three separate buttons —
+/// V2 draws these as a single dark pill holding its segments, not separate buttons —
 /// the group is the control and the gradient marks which part of it you are in.
 class _Tabs extends StatelessWidget {
     const _Tabs({required this.face, required this.onChanged});
@@ -255,35 +273,41 @@ class _Tabs extends StatelessWidget {
             child: GlassPanel(
                 radius: 999,
                 padding: EdgeInsets.all(TwSpace.of(1)),
-                child: Row(
+                // Four names are wider than a small phone, in English most of all.
+                child: FittedBox(fit: BoxFit.scaleDown, child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                         for (final f in _faces)
                             _Tab(
+                                snug: _faces.length > 3,
                                 // V2's own keys, which were already translated and simply not
                                 // read here. In an app that opens in Korean the three English
                                 // words sat in the middle of a Korean page.
                                 label: switch (f) {
                                     _Face.stays => t.landing_search_searchMode_stays,
                                     _Face.flights => t.landing_search_searchMode_flights,
+                                    _Face.lounges => t.landing_search_searchMode_lounges,
                                     _Face.golf => t.landing_search_searchMode_golf,
                                 },
                                 selected: f == face,
                                 onTap: () => onChanged(f),
                             ),
                     ],
-                ),
+                )),
             ),
         );
     }
 }
 
 class _Tab extends StatelessWidget {
-    const _Tab({required this.label, required this.selected, required this.onTap});
+    const _Tab({required this.label, required this.selected, required this.onTap, this.snug = false});
 
     final String label;
     final bool selected;
     final VoidCallback onTap;
+
+    /// Closer together, where there are more than three of them.
+    final bool snug;
 
     @override
     Widget build(BuildContext context) {
@@ -309,7 +333,7 @@ class _Tab extends StatelessWidget {
                     ),
                     child: Padding(
                         padding: EdgeInsets.symmetric(
-                            horizontal: TwSpace.of(5),
+                            horizontal: TwSpace.of(snug ? 4 : 5),
                             vertical: TwSpace.of(2.5),
                         ),
                         child: Text(
@@ -345,6 +369,11 @@ class _StageHeading extends StatelessWidget {
                 t.landing_journey_stages_flights_titleLead,
                 t.landing_journey_stages_flights_titleRest,
                 t.landing_journey_stages_flights_caption,
+            ),
+            _Face.lounges => (
+                t.landing_journey_stages_lounges_titleLead,
+                t.landing_journey_stages_lounges_titleRest,
+                t.landing_journey_stages_lounges_caption,
             ),
             _Face.golf => (
                 t.landing_journey_stages_golf_titleLead,

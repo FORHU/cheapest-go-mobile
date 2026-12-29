@@ -80,6 +80,7 @@ FlightFare roundTripOffer({
   String back = 'PR467',
   String backAt = '13:00',
   bool refundable = false,
+  String? terminal,
 }) {
   final json = offerJson(id: id, total: total, refundable: refundable);
   Map<String, dynamic> flight(int slice, String from, String to, String day, String at, String number) {
@@ -90,7 +91,7 @@ FlightFare roundTripOffer({
       ..['origin'] = from
       ..['destination'] = to
       ..['flightNumber'] = number
-      ..['departure'] = {'airport': from, 'time': '${day}T$at:00'}
+      ..['departure'] = {'airport': from, 'time': '${day}T$at:00', 'terminal': ?terminal}
       ..['arrival'] = {'airport': to, 'time': '${day}T$arrive:00'};
   }
 

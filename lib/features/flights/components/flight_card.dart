@@ -34,6 +34,7 @@ class FlightCard extends StatefulWidget {
     this.highlight,
     this.checkingPrice = false,
     this.leg,
+    this.lounges,
     super.key,
   });
 
@@ -48,6 +49,9 @@ class FlightCard extends StatefulWidget {
   /// Which flight of a round trip [offer] shows (`offerLeg`): its price is the whole trip's, and
   /// on the outbound the lowest there is, since the return is still to choose.
   final FlightLeg? leg;
+
+  /// The lounges in the terminal it leaves from, at the card's foot (`FlightCardLounges`).
+  final Widget? lounges;
 
   @override
   State<FlightCard> createState() => _FlightCardState();
@@ -383,6 +387,7 @@ class _FlightCardState extends State<FlightCard> {
                     ),
                   ),
           ),
+          ?widget.lounges,
         ],
       ),
     );
