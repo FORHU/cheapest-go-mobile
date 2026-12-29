@@ -382,6 +382,130 @@
       "terminal": {}
     }
   },
+  "@flights_lounges_compareAt": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@flights_lounges_disclaimer": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@flights_lounges_flyingHome": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@flights_lounges_flyingOut": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@flights_lounges_fromPrice": {
+    "placeholders": {
+      "price": {}
+    }
+  },
+  "@flights_lounges_inCard_count": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "terminal": {}
+    }
+  },
+  "@flights_lounges_inCard_from": {
+    "placeholders": {
+      "price": {}
+    }
+  },
+  "@flights_lounges_inCard_notInFare": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@flights_lounges_landingIn": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@flights_lounges_leavesFrom": {
+    "placeholders": {
+      "terminal": {}
+    }
+  },
+  "@flights_lounges_leavesFromFirst": {
+    "placeholders": {
+      "terminal": {}
+    }
+  },
+  "@flights_lounges_page_continueOn": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@flights_lounges_page_found": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "@flights_lounges_page_foundMore": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "@flights_lounges_page_homeOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "@flights_lounges_page_leadTerminal": {
+    "placeholders": {
+      "terminal": {}
+    }
+  },
+  "@flights_lounges_page_outOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "@flights_lounges_page_passes": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "@flights_lounges_page_titleIn": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@flights_lounges_page_titleInMore": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@flights_lounges_page_titleInShort": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@flights_lounges_page_titleInShortMore": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@flights_lounges_page_travellers": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "@flights_meta_description": {
     "placeholders": {
       "brand": {}
@@ -421,6 +545,31 @@
       }
     }
   },
+  "@flights_referrals_bookOn": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@flights_referrals_disclaimer": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@flights_referrals_redirect_body": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@flights_referrals_redirect_continue": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@flights_referrals_redirect_title": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
   "@flights_results_countFlights": {
     "placeholders": {
       "count": {
@@ -438,6 +587,16 @@
   "@flights_results_flightsTo": {
     "placeholders": {
       "city": {}
+    }
+  },
+  "@flights_results_showMore": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "@flights_roundTrip_step": {
+    "placeholders": {
+      "step": {}
     }
   },
   "@footer_shoproService": {
@@ -620,6 +779,35 @@
   "@hotels_headerPersonalized": {
     "placeholders": {
       "country": {}
+    }
+  },
+  "@hotels_referrals_disclaimer": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@hotels_referrals_menuLabel": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@hotels_referrals_menuTitle": {
+    "placeholders": {
+      "city": {},
+      "partner": {}
+    }
+  },
+  "@hotels_referrals_menuTitleNoCity": {
+    "placeholders": {
+      "partner": {}
+    }
+  },
+  "@hotels_referrals_stay": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "dates": {}
     }
   },
   "@hotels_subtitlePersonalized": {
@@ -1117,66 +1305,6 @@
       }
     }
   },
-  "@recommendations_cta_partner": {
-    "placeholders": {
-      "brand": {}
-    }
-  },
-  "@recommendations_deal_ends": {
-    "placeholders": {
-      "date": {}
-    }
-  },
-  "@recommendations_partnerLine_activity": {
-    "placeholders": {
-      "brand": {}
-    }
-  },
-  "@recommendations_partnerLine_airport_service": {
-    "placeholders": {
-      "brand": {}
-    }
-  },
-  "@recommendations_partnerLine_esim": {
-    "placeholders": {
-      "brand": {}
-    }
-  },
-  "@recommendations_partnerLine_flight": {
-    "placeholders": {
-      "brand": {}
-    }
-  },
-  "@recommendations_partnerLine_hotel": {
-    "placeholders": {
-      "brand": {}
-    }
-  },
-  "@recommendations_partnerLine_insurance": {
-    "placeholders": {
-      "brand": {}
-    }
-  },
-  "@recommendations_partnerLine_transfer": {
-    "placeholders": {
-      "brand": {}
-    }
-  },
-  "@recommendations_price_from": {
-    "placeholders": {
-      "price": {}
-    }
-  },
-  "@recommendations_price_nightly": {
-    "placeholders": {
-      "price": {}
-    }
-  },
-  "@recommendations_price_total": {
-    "placeholders": {
-      "price": {}
-    }
-  },
   "@reviewsSection_basedOnReview": {
     "placeholders": {
       "count": {}
@@ -1586,6 +1714,21 @@
   "about_whatWeDoTitle": "What we do",
   "about_whoBody": "AirangGo is operated by FORHU Inc. Questions, feedback, or partnership ideas are always welcome.",
   "about_whoTitle": "Who runs AirangGo",
+  "account_deleteAccount_button": "Delete my account",
+  "account_deleteAccount_confirm": "I understand that this cannot be undone.",
+  "account_deleteAccount_deleting": "Deleting…",
+  "account_deleteAccount_doneBody": "You have been signed out on every device.",
+  "account_deleteAccount_doneTitle": "Your account has been deleted.",
+  "account_deleteAccount_errors_generic": "Your account could not be deleted. Please try again.",
+  "account_deleteAccount_errors_invalidPassword": "That password is incorrect.",
+  "account_deleteAccount_errors_passwordRequired": "Enter your password to delete your account.",
+  "account_deleteAccount_errors_staff": "Staff accounts are removed by an administrator.",
+  "account_deleteAccount_home": "Go to the home page",
+  "account_deleteAccount_intro": "This deletes your account and the personal details held with it: your name, email address, phone number, saved trips, alerts and linked sign-ins.",
+  "account_deleteAccount_keeps": "Booking and payment records are kept for as long as the law requires, and your bookings still go ahead. For help with one later, contact support with its booking reference.",
+  "account_deleteAccount_password": "Password",
+  "account_deleteAccount_passwordHint": "Enter your password to confirm.",
+  "account_deleteAccount_title": "Delete account",
   "account_preferences_displayCurrency": "Display Currency",
   "account_preferences_emailNotifications": "Email notifications",
   "account_preferences_emailNotificationsHint": "Booking confirmations, price alerts, and trip reminders",
@@ -2385,6 +2528,54 @@
   "flights_itinerary_terminal": "Terminal {terminal}",
   "flights_itinerary_terminalUnavailable": "Terminal available closer to departure",
   "flights_itinerary_totalFlightDuration": "Total Flight Duration",
+  "flights_lounges_compare": "Compare lounges",
+  "flights_lounges_compareAt": "Compare lounges at {airport}",
+  "flights_lounges_disclaimer": "Booked and paid on {partner}. Prices are confirmed there.",
+  "flights_lounges_flyingHome": "Flying home from {airport}",
+  "flights_lounges_flyingOut": "Flying out of {airport}",
+  "flights_lounges_fromPrice": "From {price}",
+  "flights_lounges_inCard_afterSecurity": "After security",
+  "flights_lounges_inCard_beforeSecurity": "Before security",
+  "flights_lounges_inCard_count": "{count, plural, one {# lounge} other {# lounges}} in {terminal}",
+  "flights_lounges_inCard_from": "from {price}",
+  "flights_lounges_inCard_notInFare": "Not part of your fare. Booked and paid on {partner}. Prices are confirmed there.",
+  "flights_lounges_kinds_activity": "Activities",
+  "flights_lounges_kinds_dining": "Dining",
+  "flights_lounges_kinds_lounge": "Lounges",
+  "flights_lounges_kinds_sleep": "Sleep pods",
+  "flights_lounges_kinds_spa": "Spas",
+  "flights_lounges_landingIn": "Landing in {airport}",
+  "flights_lounges_leavesFrom": "Your flight leaves from {terminal}.",
+  "flights_lounges_leavesFromFirst": "Your flight leaves from {terminal}, so lounges there come first.",
+  "flights_lounges_page_backToFlights": "Back to flights",
+  "flights_lounges_page_byTerminal": "By terminal",
+  "flights_lounges_page_cheapest": "Cheapest",
+  "flights_lounges_page_continue": "Continue",
+  "flights_lounges_page_continueOn": "Continue on {partner}",
+  "flights_lounges_page_found": "{count, plural, one {# lounge found} other {# lounges found}}",
+  "flights_lounges_page_foundMore": "{count} found",
+  "flights_lounges_page_homeOn": "Flying home {date}",
+  "flights_lounges_page_kind": "Type",
+  "flights_lounges_page_leadAirport": "Lowest price at this airport",
+  "flights_lounges_page_leadTerminal": "Lowest price in {terminal}",
+  "flights_lounges_page_noMatch": "Nothing matches these filters",
+  "flights_lounges_page_noneBody": "We could not find lounge passes at this airport. Try again, or go back to your flights.",
+  "flights_lounges_page_noneTitle": "No lounges to show right now",
+  "flights_lounges_page_outOn": "Flying out {date}",
+  "flights_lounges_page_passes": "{count, plural, one {# adult pass} other {# adult passes}}",
+  "flights_lounges_page_pricePerPerson": "Price per person",
+  "flights_lounges_page_selected": "Selected",
+  "flights_lounges_page_terminal": "Terminal",
+  "flights_lounges_page_terminalTip": "Check which terminal your flight leaves from before you buy a pass.",
+  "flights_lounges_page_titleIn": "Airport lounges in {airport}",
+  "flights_lounges_page_titleInMore": "Lounges and more in {airport}",
+  "flights_lounges_page_titleInShort": "Lounges in {airport}",
+  "flights_lounges_page_titleInShortMore": "Lounges & more in {airport}",
+  "flights_lounges_page_travellers": "{count, plural, one {# traveller} other {# travellers}}",
+  "flights_lounges_page_upTo": "Up to",
+  "flights_lounges_page_upToEach": "Up to, per person",
+  "flights_lounges_title": "Airport lounges",
+  "flights_lounges_titleMore": "Airport lounges and more",
   "flights_meta_description": "Compare and book cheap flights worldwide. Find the best deals on {brand}.",
   "flights_meta_descriptionRoute": "Compare and book the cheapest flights from {origin} to {destination}. Find the best deals on {brand}.",
   "flights_meta_title": "Flight Search Results",
@@ -2398,6 +2589,17 @@
   "flights_priceAlert_remove": "Remove alert",
   "flights_priceAlert_signInRequired": "Sign in required",
   "flights_priceAlert_track": "Track Price",
+  "flights_referrals_bookOn": "Book on {partner}",
+  "flights_referrals_disclaimer": "These deals are booked on {partner}. Prices may change and are confirmed on the partner's site.",
+  "flights_referrals_loading": "Finding partner fares…",
+  "flights_referrals_opensNewTab": "(opens in a new tab)",
+  "flights_referrals_recentlyFound": "Recently found price",
+  "flights_referrals_redirect_body": "You'll book and pay on {partner}. The price is confirmed there.",
+  "flights_referrals_redirect_continue": "Not moving? Continue to {partner}",
+  "flights_referrals_redirect_home": "Back to the home page",
+  "flights_referrals_redirect_invalid": "This link can't be opened.",
+  "flights_referrals_redirect_title": "Taking you to {partner}…",
+  "flights_referrals_title": "Recommended Referrals",
   "flights_results_bundleActive": "Flight + Hotel Bundle Active",
   "flights_results_bundleBody": "Select a flight below — your bundle discount will be applied at checkout.",
   "flights_results_checkingFare": "Checking the fare is still available…",
@@ -2424,6 +2626,7 @@
   "flights_results_price": "Price",
   "flights_results_saveUpTo": "Save up to 8%",
   "flights_results_searchError": "Search Error",
+  "flights_results_showMore": "Show More ({count} remaining)",
   "flights_results_slowBody": "Flight providers are responding slowly. Please try again.",
   "flights_results_slowHint": "Providers are responding slowly. Hang tight.",
   "flights_results_slowTitle": "Search is taking longer than usual",
@@ -2434,6 +2637,12 @@
   "flights_results_stops_twoPlus": "2+ stops",
   "flights_results_tryAgain": "Try Again",
   "flights_results_tryAnother": "Try another search",
+  "flights_roundTrip_change": "Change",
+  "flights_roundTrip_chooseOutbound": "Choose your outbound flight",
+  "flights_roundTrip_chooseReturn": "Choose your return flight",
+  "flights_roundTrip_from": "From",
+  "flights_roundTrip_priceNote": "Round trip, taxes & fees included",
+  "flights_roundTrip_step": "Step {step} of 2",
   "flights_topBar_cabin": "Cabin",
   "flights_topBar_changeTrip": "Change dates and travellers",
   "flights_topBar_swap": "Swap origin and destination",
@@ -2668,6 +2877,15 @@
   "hotels_ratings_good": "Good",
   "hotels_ratings_superb": "Superb",
   "hotels_ratings_veryGood": "Very Good",
+  "hotels_referrals_disclaimer": "Booked and paid on {partner}. Prices are confirmed there.",
+  "hotels_referrals_hotels": "Hotels",
+  "hotels_referrals_menuLabel": "Offers on {partner}",
+  "hotels_referrals_menuTitle": "{city} on {partner}",
+  "hotels_referrals_menuTitleNoCity": "Explore on {partner}",
+  "hotels_referrals_sectionTitle": "Recommended Referrals",
+  "hotels_referrals_stay": "{dates} · {count, plural, one {# guest} other {# guests}}",
+  "hotels_referrals_thingsToDo": "Tours & things to do",
+  "hotels_referrals_transport": "Transport & airport transfers",
   "hotels_results_datesPicked": "We picked these dates — change them to see other prices.",
   "hotels_results_loadingPrices": "Loading prices…",
   "hotels_results_noMatchHint": "Try adjusting your filters, dates, or searching a nearby city.",
@@ -3761,28 +3979,6 @@
   "pwa_installPrompt_dismiss": "Not now",
   "pwa_installPrompt_install": "Install",
   "pwa_installPrompt_title": "Get the AirangGo app",
-  "recommendations_cta_flight": "Select flight",
-  "recommendations_cta_hotel": "View stay",
-  "recommendations_cta_partner": "Open {brand}",
-  "recommendations_deal_code": "Code",
-  "recommendations_deal_copied": "Copied",
-  "recommendations_deal_copy": "Copy",
-  "recommendations_deal_ends": "Ends {date}",
-  "recommendations_disclosure": "Picks marked Sponsored are from our partners. We may earn a commission if you book with them, at no extra cost to you.",
-  "recommendations_fromHint": "Indicative price from searches in the last 2 days. Current fares and availability may differ.",
-  "recommendations_opensNewTab": "(opens in a new tab)",
-  "recommendations_partnerLine_activity": "Tours and things to do on {brand}",
-  "recommendations_partnerLine_airport_service": "Fast track and lounges with {brand}",
-  "recommendations_partnerLine_esim": "Mobile data for your trip from {brand}",
-  "recommendations_partnerLine_flight": "Compare fares on {brand}",
-  "recommendations_partnerLine_hotel": "Compare more stays on {brand}",
-  "recommendations_partnerLine_insurance": "Travel insurance from {brand}",
-  "recommendations_partnerLine_transfer": "Airport transfers from {brand}",
-  "recommendations_price_from": "from {price}",
-  "recommendations_price_nightly": "{price} / night",
-  "recommendations_price_total": "{price} total",
-  "recommendations_sponsored": "Sponsored",
-  "recommendations_title": "Picked for your trip",
   "reviewsSection_aggregatedNote": "Guest score is based on aggregated ratings.",
   "reviewsSection_aggregatedScore": "Aggregated guest score",
   "reviewsSection_anonymous": "Anonymous",
@@ -3884,6 +4080,8 @@
   "search_steps_noPlaceMatch": "No places match “{query}”",
   "search_steps_oneWayNote": "Just the flight there",
   "search_steps_orPickOne": "Or pick one",
+  "search_steps_pickBothDates": "Pick your departure and return dates.",
+  "search_steps_pickReturnDate": "pick your return date",
   "search_steps_placePlaceholder": "City, area, or hotel name",
   "search_steps_roundTripNote": "There and back, with a return date",
   "search_steps_searchFlights": "Search flights",
@@ -3947,7 +4145,6 @@
   "seoGuide_home_sections_hotels_body": "Compare nightly rates for hotels, apartments and unique stays from global suppliers. Every fee is shown before you book, so you can compare hotels on the real price.",
   "seoGuide_home_sections_hotels_title": "Cheapest hotels",
   "seoGuide_links_ai": "AI travel assistant",
-  "seoGuide_links_deals": "Travel deals",
   "seoGuide_links_destination": "Hotels in {place}",
   "seoGuide_links_destinationsTitle": "Cheap hotels in popular destinations",
   "seoGuide_links_flights": "Cheapest flights",

@@ -57,7 +57,15 @@ class FlightsApi {
   Future<RevalidateResult> revalidate(FlightFare offer) async {
     final res = await _client.post(
       '/api/v2/flights/revalidate',
-      body: {'provider': offer.provider, 'flightPayload': offer.raw},
+      // The id and the price shown are all the check reads. The whole offer is tens of kilobytes,
+      // and choosing an outbound asks about several at once.
+      body: {
+        'provider': offer.provider,
+        'flightPayload': {
+          'offerId': offer.offerId,
+          'price': {'total': offer.price.total, 'currency': offer.price.currency},
+        },
+      },
       options: _public,
     );
     final body = res is Map<String, dynamic> ? res : const <String, dynamic>{};

@@ -1,7 +1,7 @@
 // GENERATED — do not edit by hand.
 //
 // Tailwind's ramp plus V2's own overrides — the colours its components paint with.
-// Mirrored from FORHU/cheapestgo-app-v2 at 3ee04b87802793656de31b7cf23f6d6789563aca
+// Mirrored from FORHU/cheapestgo-app-v2 at f418b9b53b8fbe9ae2175e6fa250ef7fe26a111e
 // Regenerate with: dart run tools/sync_design.dart
 // See docs/adr/0002-tokens-and-copy-are-generated-from-a-pinned-v2-commit.md
 

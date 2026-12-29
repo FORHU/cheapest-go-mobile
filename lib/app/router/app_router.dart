@@ -317,7 +317,9 @@ String _flightSearchFromStore() {
     origin: s.originCode,
     destination: s.airportCode,
     departure: isoDate(s.checkIn),
+    returnDate: s.flightReturn == null ? null : isoDate(s.flightReturn!),
     adults: s.adults < 1 ? 1 : s.adults,
+    children: s.children,
   ).toLocation();
 }
 

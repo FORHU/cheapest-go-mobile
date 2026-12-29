@@ -1,8 +1,8 @@
 {
   "_": "The Design Pin: the exact V2 commit this app's tokens and copy are mirrored from. See docs/adr/0002. Bump it in the same pull request that regenerates, never on its own.",
   "repo": "FORHU/cheapestgo-app-v2",
-  "commit": "3ee04b87802793656de31b7cf23f6d6789563aca",
-  "branch": "staging",
+  "commit": "f418b9b53b8fbe9ae2175e6fa250ef7fe26a111e",
+  "branch": "main",
   "tailwind": "4.1.18",
   "path": "../cheapestgo-app-v2"
 }

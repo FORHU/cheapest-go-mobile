@@ -247,4 +247,45 @@ void main() {
     expect(range.start, DateTime(month.year, month.month, 7));
     expect(range.end, DateTime(month.year, month.month, 7));
   });
+
+  /// Without its return a round trip was searched, and sold, as one way.
+  testWidgets('a round trip does not go on without its return date', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(app(StepMode.flights));
+
+    await tester.tap(find.text('Round-trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: departure'));
+    await tester.pumpAndSettle();
+    await pickPlace(tester, 'Manila');
+    await tapAction(tester);
+    await pickPlace(tester, 'Seoul');
+    await tapAction(tester);
+    expect(find.text('Pick your departure and return dates.'), findsOneWidget);
+
+    Future<void> next() async {
+      await tester.ensureVisible(find.text('Next: travellers'));
+      await tester.tap(find.text('Next: travellers'));
+      await tester.pumpAndSettle();
+    }
+
+    await next();
+    expect(find.text('When are you flying?'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    await tester.tap(day(5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('pick your return date'), findsOneWidget);
+    await next();
+    expect(find.text('When are you flying?'), findsOneWidget);
+
+    await tester.ensureVisible(day(12));
+    await tester.tap(day(12));
+    await tester.pumpAndSettle();
+    await next();
+    expect(find.byType(MonthCalendar), findsNothing);
+  });
 }

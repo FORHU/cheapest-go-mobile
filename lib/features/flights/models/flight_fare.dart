@@ -50,25 +50,44 @@ class FlightFare {
   final DisplayPrice? displayPrice;
   final Map<String, dynamic> raw;
 
-  FlightFare withTotal(num total) => FlightFare(
+  /// This offer at the price the airline has just quoted for it. Each adult's share moves with
+  /// the total, so the card, which prints the share, shows the new price too.
+  FlightFare withTotal(num total) {
+    final perAdult = price.total > 0 ? price.pricePerAdult * (total / price.total) : price.pricePerAdult;
+    return copyWith(
+      price: FarePrice(total: total.toDouble(), currency: price.currency, pricePerAdult: perAdult),
+      raw: {
+        ...raw,
+        'price': {...?(raw['price'] as Map<String, dynamic>?), 'total': total, 'pricePerAdult': perAdult},
+      },
+    );
+  }
+
+  FlightFare copyWith({
+    FarePrice? price,
+    List<FlightSegment>? segments,
+    int? totalDuration,
+    List<int>? sliceDurations,
+    int? totalStops,
+    bool? refundable,
+    FarePolicy? Function()? farePolicy,
+    Map<String, dynamic>? raw,
+  }) => FlightFare(
     offerId: offerId,
     provider: provider,
-    price: FarePrice(total: total.toDouble(), currency: price.currency, pricePerAdult: price.pricePerAdult),
-    segments: segments,
-    totalDuration: totalDuration,
-    sliceDurations: sliceDurations,
-    totalStops: totalStops,
-    refundable: refundable,
-    farePolicy: farePolicy,
+    price: price ?? this.price,
+    segments: segments ?? this.segments,
+    totalDuration: totalDuration ?? this.totalDuration,
+    sliceDurations: sliceDurations ?? this.sliceDurations,
+    totalStops: totalStops ?? this.totalStops,
+    refundable: refundable ?? this.refundable,
+    farePolicy: farePolicy != null ? farePolicy() : this.farePolicy,
     baggage: baggage,
     brandedFare: brandedFare,
     alternatives: alternatives,
     quote: quote,
     displayPrice: displayPrice,
-    raw: {
-      ...raw,
-      'price': {...?(raw['price'] as Map<String, dynamic>?), 'total': total},
-    },
+    raw: raw ?? this.raw,
   );
 
   static FlightFare? tryParse(Object? json) {
@@ -263,6 +282,20 @@ class FlightSegment {
   final int duration;
   final String cabinClass;
   final String? aircraft;
+
+  FlightSegment withIndex(int index) => FlightSegment(
+    segmentIndex: index,
+    airline: airline,
+    airlineName: airlineName,
+    origin: origin,
+    destination: destination,
+    flightNumber: flightNumber,
+    departure: departure,
+    arrival: arrival,
+    duration: duration,
+    cabinClass: cabinClass,
+    aircraft: aircraft,
+  );
 
   static FlightSegment? tryParse(Object? json) {
     if (json is! Map) return null;

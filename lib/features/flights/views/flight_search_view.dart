@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:cheapest_go_mobile/features/flights/api/flights_api.dart';
+import 'package:cheapest_go_mobile/features/flights/components/chosen_outbound.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_card.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_chrome.dart';
 import 'package:cheapest_go_mobile/features/flights/components/flight_filters_sheet.dart';
@@ -15,6 +16,7 @@ import 'package:cheapest_go_mobile/features/flights/components/trip_sheet.dart';
 import 'package:cheapest_go_mobile/features/flights/lib/filter_offers.dart';
 import 'package:cheapest_go_mobile/features/flights/lib/flight_search_query.dart';
 import 'package:cheapest_go_mobile/features/flights/lib/flight_utils.dart';
+import 'package:cheapest_go_mobile/features/flights/lib/round_trip.dart';
 import 'package:cheapest_go_mobile/features/flights/models/flight_fare.dart';
 import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
@@ -36,6 +38,9 @@ enum _Status { loading, slow, success, empty, timeout, error }
 /// Picking a fare checks it with the airline first. A fare that went up is a question; one that
 /// went down is taken at the lower price; one that has gone sends the traveller back here to a
 /// fresh search with a note saying why. Only then does checkout open.
+///
+/// A round trip is chosen a flight at a time: each outbound once, then the returns sold with the
+/// one picked, whose prices are asked of the airline before they are shown.
 class FlightSearchView extends StatefulWidget {
   const FlightSearchView({required this.params, this.api, this.now, super.key});
 
@@ -55,11 +60,27 @@ class _FlightSearchViewState extends State<FlightSearchView> {
   static const _timeoutAfter = Duration(seconds: 45);
   static const _pageSize = 15;
 
+  /// Returns whose price is asked for at once when an outbound is chosen, and how many times over
+  /// while all are sold out.
+  static const _returnChecks = 5;
+  static const _returnCheckRounds = 3;
+
+  /// The longest the returns wait for those answers. Shown unchecked after it, one is still
+  /// checked when picked.
+  static const _returnCheckCap = Duration(seconds: 8);
+
+  /// How long an airline's answer on a price is taken as current.
+  static const _priceFresh = Duration(minutes: 2);
+
   late FlightSearchQuery _query;
   _Status _status = _Status.loading;
   String _error = '';
   List<FlightFare> _offers = const [];
-  final _filters = ValueNotifier<FlightFilterState>(defaultFlightFilters);
+  final _mainFilters = ValueNotifier<FlightFilterState>(defaultFlightFilters);
+
+  /// The return's own: a time or an airline picked for the way out means nothing on the way back.
+  final _returnFilters = ValueNotifier<FlightFilterState>(defaultFlightFilters);
+  final _scroll = ScrollController();
   bool _filtersOpen = false;
   int _visible = _pageSize;
   int _run = 0;
@@ -71,6 +92,26 @@ class _FlightSearchViewState extends State<FlightSearchView> {
 
   /// The search a picked fare turned out to have gone on — the note is shown on that search only.
   String? _fareGoneOn;
+
+  /// The link's own note, put away once the traveller has picked again.
+  bool _fareGoneRead = false;
+
+  /// The outbound picked on a round trip (`outboundKey`), or null while it is still to choose.
+  String? _outbound;
+
+  /// Which flight is being chosen, and the offers as that flight. Null on a one-way.
+  FlightLeg? _leg;
+  List<FlightFare> _legOffers = const [];
+
+  /// The returns on show are still being checked with the airline.
+  bool _checkingReturns = false;
+  int _returnRun = 0;
+  Timer? _returnCap;
+
+  /// When the airline last confirmed each offer's price, by offer id.
+  final _pricedAt = <String, DateTime>{};
+
+  ValueNotifier<FlightFilterState> get _filters => _leg == FlightLeg.inbound ? _returnFilters : _mainFilters;
 
   FlightsApi get _api => widget.api ?? flightsApi;
 
@@ -91,9 +132,15 @@ class _FlightSearchViewState extends State<FlightSearchView> {
     super.didUpdateWidget(old);
     if (!_sameSearch(old.params, widget.params)) {
       _query = FlightSearchQuery.fromParams(widget.params, now: widget.now);
-      _filters.value = defaultFlightFilters;
+      _resetFilters();
+      _fareGoneRead = false;
       _search();
     }
+  }
+
+  void _resetFilters() {
+    _mainFilters.value = defaultFlightFilters;
+    _returnFilters.value = defaultFlightFilters;
   }
 
   bool _sameSearch(Map<String, String> a, Map<String, String> b) {
@@ -106,7 +153,10 @@ class _FlightSearchViewState extends State<FlightSearchView> {
   void dispose() {
     _slow?.cancel();
     _timeout?.cancel();
-    _filters.dispose();
+    _returnCap?.cancel();
+    _mainFilters.dispose();
+    _returnFilters.dispose();
+    _scroll.dispose();
     exchangeRates.removeListener(_redraw);
     uiSettingsStore.removeListener(_onSettings);
     super.dispose();
@@ -123,8 +173,10 @@ class _FlightSearchViewState extends State<FlightSearchView> {
   void _onSettings() {
     if (!mounted) return;
     final shown = _shownCurrency;
-    if (shown != _shownCurrencyFor && _filters.value.priceRange != null) {
-      _filters.value = _filters.value.copyWith(priceRange: null);
+    if (shown != _shownCurrencyFor) {
+      for (final f in [_mainFilters, _returnFilters]) {
+        if (f.value.priceRange != null) f.value = f.value.copyWith(priceRange: null);
+      }
     }
     _shownCurrencyFor = shown;
     setState(() {});
@@ -136,10 +188,12 @@ class _FlightSearchViewState extends State<FlightSearchView> {
     final run = ++_run;
     _slow?.cancel();
     _timeout?.cancel();
+    _stopReturnCheck();
     setState(() {
       _status = _Status.loading;
       // The last route's offers would otherwise fill the filter panel until this one answers.
-      _offers = const [];
+      _outbound = null;
+      _setOffers(const []);
       _visible = _pageSize;
     });
 
@@ -189,7 +243,7 @@ class _FlightSearchViewState extends State<FlightSearchView> {
       _slow?.cancel();
       _timeout?.cancel();
       setState(() {
-        _offers = result.offers;
+        _setOffers(result.offers);
         if (result.offers.isEmpty && result.providersFailed) {
           // An outage is not a fact about the route: it gets the error state and a retry.
           _status = _Status.error;
@@ -211,8 +265,130 @@ class _FlightSearchViewState extends State<FlightSearchView> {
 
   /// A change on the toolbar — route, dates, travellers or cabin — as a new search link.
   void _apply(FlightSearchQuery next) {
-    _filters.value = defaultFlightFilters;
+    _resetFilters();
     context.go(next.toLocation());
+  }
+
+  // ── A round trip, a flight at a time ──
+
+  /// Takes the search's offers, and works out which flight of them is being chosen. An outbound
+  /// they no longer hold asks for one again.
+  void _setOffers(List<FlightFare> offers) {
+    _offers = offers;
+    if (offers.isEmpty || !offers.every(isRoundTripOffer)) {
+      _leg = null;
+      _legOffers = offers;
+      return;
+    }
+    final sold = _outbound == null ? const <FlightFare>[] : offers.where((o) => outboundKey(o) == _outbound).toList();
+    if (sold.isEmpty) _outbound = null;
+    _leg = sold.isEmpty ? FlightLeg.outbound : FlightLeg.inbound;
+    _legOffers = [for (final o in sold.isEmpty ? offers : sold) offerLeg(o, _leg!)];
+  }
+
+  void _stopReturnCheck() {
+    _returnRun++;
+    _returnCap?.cancel();
+    _checkingReturns = false;
+  }
+
+  /// To the returns sold with an outbound, or (null) back to the outbounds. Not a new search.
+  void _goToOutbound(String? key) {
+    _stopReturnCheck();
+    setState(() {
+      // The note was about the fare before this one.
+      _fareGoneOn = null;
+      _fareGoneRead = true;
+      _outbound = key;
+      _setOffers(_offers);
+      _visible = _pageSize;
+      _checkingReturns = key != null;
+    });
+    // A new step starts at its top.
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (key != null) unawaited(_checkReturns(key));
+  }
+
+  void _pick(FlightFare picked) {
+    if (_leg == FlightLeg.outbound) {
+      // What was asked of the whole trip still stands; the rest was about the outbound.
+      final f = _mainFilters.value;
+      _returnFilters.value = defaultFlightFilters.copyWith(
+        sortBy: f.sortBy,
+        refundableOnly: f.refundableOnly,
+        priceRange: f.priceRange,
+        selectedProviders: f.selectedProviders,
+      );
+      _goToOutbound(outboundKey(picked));
+      return;
+    }
+    // The card shows one flight; the fare checked and booked is the whole offer.
+    _select(_offers.where((o) => o.offerId == picked.offerId).firstOrNull ?? picked);
+  }
+
+  bool _isFresh(FlightFare offer) {
+    final at = _pricedAt[offer.offerId];
+    return at != null && DateTime.now().difference(at) < _priceFresh;
+  }
+
+  Future<({FlightFare offer, bool gone})> _checkPrice(FlightFare offer) async {
+    if (_isFresh(offer)) return (offer: offer, gone: false);
+    try {
+      final answer = await _api.revalidate(offer);
+      if (answer.offerExpired) return (offer: offer, gone: true);
+      final now = answer.newPrice;
+      if (now == null || now <= 0) return (offer: offer, gone: false);
+      _pricedAt[offer.offerId] = DateTime.now();
+      return (offer: offer.withTotal(now), gone: false);
+    } on ApiError {
+      // No answer is not a refusal: it is asked again when picked.
+      return (offer: offer, gone: false);
+    }
+  }
+
+  /// The returns' prices, asked of the airline before they are shown: a search's fares can be sold
+  /// out by the time an outbound is picked, and a return that is gone the moment it is chosen reads
+  /// as an app that has nothing to sell. The cheapest few, as each is a request to the airline; any
+  /// other is checked when picked. Those gone are dropped, and an outbound with none left with
+  /// them, which leaves the traveller on the outbounds that are still sold.
+  Future<void> _checkReturns(String key) async {
+    final run = _returnRun;
+    _returnCap = Timer(_returnCheckCap, () {
+      if (mounted && run == _returnRun) setState(() => _checkingReturns = false);
+    });
+    final sold = _offers.where((o) => outboundKey(o) == key).toList()
+      ..sort((a, b) => a.price.total.compareTo(b.price.total));
+
+    final answers = <String, FlightFare?>{};
+    for (var i = 0; i < _returnChecks * _returnCheckRounds && i < sold.length; i += _returnChecks) {
+      final round = await Future.wait(sold.skip(i).take(_returnChecks).map(_checkPrice));
+      if (!mounted || run != _returnRun) return;
+      for (final r in round) {
+        answers[r.offer.offerId] = r.gone ? null : r.offer;
+      }
+      if (round.any((r) => !r.gone)) break;
+    }
+    _returnCap?.cancel();
+
+    final left = [
+      for (final o in _offers)
+        if (!answers.containsKey(o.offerId)) o else ?answers[o.offerId],
+    ];
+    if (left.isEmpty) {
+      // Nothing at all left of this search: a new one.
+      setState(() => _fareGoneOn = _searchKey);
+      unawaited(_search());
+      return;
+    }
+    setState(() {
+      _checkingReturns = false;
+      _setOffers(left);
+      if (_leg == FlightLeg.outbound) {
+        _fareGoneOn = _searchKey;
+        _visible = _pageSize;
+      }
+    });
+    if (_leg == FlightLeg.outbound && _scroll.hasClients) _scroll.jumpTo(0);
   }
 
   // ── Money, as the cards print it ──
@@ -238,7 +414,10 @@ class _FlightSearchViewState extends State<FlightSearchView> {
     var chosen = offer;
     setState(() => _checking = offer.offerId);
     try {
-      final check = await _api.revalidate(offer);
+      // Asked as the returns were listed: the card already shows the airline's answer.
+      final check = _isFresh(offer)
+          ? const RevalidateResult(priceChanged: false, offerExpired: false)
+          : await _api.revalidate(offer);
       if (!mounted) return;
       if (check.offerExpired) {
         // The airline no longer has it, and the offers beside it are as old as it is.
@@ -284,8 +463,10 @@ class _FlightSearchViewState extends State<FlightSearchView> {
     }
     if (!mounted) return;
 
-    final first = chosen.segments.first;
-    final last = chosen.segments.last;
+    // The outbound's two ends: a round trip's last flight lands back where it began, MNL → MNL.
+    final outbound = groupSegmentsBySlice(chosen.segments).first.segments;
+    final first = outbound.first;
+    final last = outbound.last;
     // Checkout opens in the currency the selector shows, if it is one checkout can charge in.
     final checkoutCurrency = currencies.any((c) => c.code == _userCurrency) ? _userCurrency : chosen.price.currency;
     final search = Uri(queryParameters: _query.toParams()).query;
@@ -311,11 +492,12 @@ class _FlightSearchViewState extends State<FlightSearchView> {
 
   Future<void> _openFilters(List<FlightFare> all, List<FlightFare> Function() filtered) async {
     setState(() => _filtersOpen = true);
+    final chosen = _filters;
     await showFlightFilters(
       context,
-      filters: _filters,
+      filters: chosen,
       onChange: (next) {
-        _filters.value = next;
+        chosen.value = next;
         setState(() => _visible = _pageSize);
       },
       allOffers: all,
@@ -333,12 +515,16 @@ class _FlightSearchViewState extends State<FlightSearchView> {
     final dark = skin == FlightSkin.dark;
 
     final filters = _filters.value;
-    List<FlightFare> filteredNow() => applyFlightFilters(_offers, _filters.value, _shownPrice);
+    List<FlightFare> filteredNow() {
+      final matched = applyFlightFilters(_legOffers, _filters.value, _shownPrice);
+      return _leg == FlightLeg.outbound ? cheapestPerOutbound(matched) : matched;
+    }
+
     final filtered = filteredNow();
     final highlights = offerHighlights(filtered, _shownPrice);
     final loading = _status == _Status.loading || _status == _Status.slow;
     final failed = _status == _Status.timeout || _status == _Status.error;
-    final fareGone = widget.params[fareGoneParam] == '1' || _fareGoneOn == _searchKey;
+    final fareGone = (widget.params[fareGoneParam] == '1' && !_fareGoneRead) || _fareGoneOn == _searchKey;
     final trip = Trip(
       departure: _query.departure,
       returnDate: _query.returnDate,
@@ -350,7 +536,13 @@ class _FlightSearchViewState extends State<FlightSearchView> {
 
     // Five questions rather than three, and the results arrive in the same screen — so the
     // Tip waits until the search is not mid-flight. See #62 and ADR-0006.
-    return TipScope(
+    return PopScope(
+      // Back undoes the choice of outbound before it leaves the results, as the web's Back does.
+      canPop: _leg != FlightLeg.inbound,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goToOutbound(null);
+      },
+      child: TipScope(
       tip: tipFor(t, TipAnchors.flightSearch),
       ready: !loading,
       child: Scaffold(
@@ -384,7 +576,11 @@ class _FlightSearchViewState extends State<FlightSearchView> {
                         destination: _query.destination,
                         searching: loading,
                         trip: trip,
-                        onBack: () => context.canPop() ? context.pop() : context.go('/'),
+                        onBack: () => _leg == FlightLeg.inbound
+                            ? _goToOutbound(null)
+                            : context.canPop()
+                            ? context.pop()
+                            : context.go('/'),
                         onRoute: (o, d) => _apply(_query.copyWith(origin: o, destination: d)),
                         onTrip: (next) => _apply(
                           _query.copyWith(
@@ -398,7 +594,11 @@ class _FlightSearchViewState extends State<FlightSearchView> {
                         ),
                         filterCount: activeFilterCount(filters),
                         filtersOpen: _filtersOpen,
-                        onFilters: () => _openFilters(_offers, filteredNow),
+                        // The panel counts what the list shows: flights, not the fares each is sold at.
+                        onFilters: () => _openFilters(
+                          _leg == FlightLeg.outbound ? outboundsForPanel(_legOffers) : _legOffers,
+                          filteredNow,
+                        ),
                         onToggleTheme: () => uiSettingsStore.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
                       ),
                       ),
@@ -427,6 +627,7 @@ class _FlightSearchViewState extends State<FlightSearchView> {
 
               Expanded(
                 child: CustomScrollView(
+                  controller: _scroll,
                   slivers: [
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -474,6 +675,7 @@ class _FlightSearchViewState extends State<FlightSearchView> {
         ),
       ),
       ),
+      ),
     );
   }
 
@@ -498,7 +700,9 @@ class _FlightSearchViewState extends State<FlightSearchView> {
         children: [
           Expanded(
             child: Text(
-              t.flights_results_flightsTo(placeCity(_query.destination)),
+              t.flights_results_flightsTo(
+                placeCity(_leg == FlightLeg.inbound ? _query.origin : _query.destination),
+              ),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: skin.title),
             ),
           ),
@@ -517,7 +721,11 @@ class _FlightSearchViewState extends State<FlightSearchView> {
       ),
       const SizedBox(height: 2),
       Text(
-        loading ? t.flights_results_findingFares : withCount(t.flights_results_flightsFound(filtered.length), filtered.length),
+        loading
+            ? t.flights_results_findingFares
+            : _checkingReturns
+            ? t.flights_results_checkingFare
+            : withCount(t.flights_results_flightsFound(filtered.length), filtered.length),
         style: TextStyle(fontSize: 11, color: dark ? Colors.white54 : TwPalette.slate500),
       ),
       const SizedBox(height: 16),
@@ -546,7 +754,37 @@ class _FlightSearchViewState extends State<FlightSearchView> {
         ),
         const SizedBox(height: 16),
       ],
-      if (loading) ...[
+      if (_leg == FlightLeg.inbound) ...[
+        ChosenOutbound(
+          offer: offerLeg(_offers.firstWhere((o) => outboundKey(o) == _outbound), FlightLeg.outbound),
+          onChange: () => _goToOutbound(null),
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (_leg != null) ...[
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Text.rich(
+            TextSpan(
+              text: t.flights_roundTrip_step(_leg == FlightLeg.outbound ? 1 : 2),
+              style: TextStyle(fontWeight: FontWeight.w400, color: dark ? Colors.white54 : TwPalette.slate500),
+              children: [
+                const TextSpan(text: ' · '),
+                TextSpan(
+                  text: _leg == FlightLeg.outbound
+                      ? t.flights_roundTrip_chooseOutbound
+                      : t.flights_roundTrip_chooseReturn,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: skin.title),
+                ),
+              ],
+            ),
+            style: const TextStyle(fontSize: 15),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (loading || _checkingReturns) ...[
         // A plain blue ring and one line saying what it is doing.
         Semantics(
           liveRegion: true,
@@ -565,12 +803,14 @@ class _FlightSearchViewState extends State<FlightSearchView> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  t.flights_results_findingFares,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: dark ? TwPalette.slate200 : TwPalette.slate700,
+                Flexible(
+                  child: Text(
+                    loading ? t.flights_results_findingFares : t.flights_results_checkingFare,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: dark ? TwPalette.slate200 : TwPalette.slate700,
+                    ),
                   ),
                 ),
               ],
@@ -633,7 +873,8 @@ class _FlightSearchViewState extends State<FlightSearchView> {
             money: _money,
             highlight: highlights[o],
             checkingPrice: _checking == o.offerId,
-            onSelect: _select,
+            leg: _leg,
+            onSelect: _pick,
           ),
           const SizedBox(height: 16),
         ],
