@@ -13,6 +13,7 @@ import 'package:cheapest_go_mobile/l10n/generated/app_localizations.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_anchor.dart';
 import 'package:cheapest_go_mobile/shared/tips/tip_overlay.dart';
 import 'package:cheapest_go_mobile/shared/catalog/travel_catalog.dart';
+import 'package:cheapest_go_mobile/shared/search/popular_destinations.dart';
 import 'package:cheapest_go_mobile/shared/stores/trip_search_store.dart';
 import 'package:cheapest_go_mobile/shared/stores/ui_store.dart';
 import 'package:cheapest_go_mobile/shared/utils/currency.dart';
@@ -84,7 +85,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
             _lastAdults == s.adults && _lastChildren == s.children) {
             return;
         }
-        if (_lastLoadedCode != _searchKey) _filters = _filters.copyWith(nearby: false);
+        if (_lastLoadedCode != _searchKey) _filters = _filters.copyWith(nearby: s.destination?.startsNearby ?? false);
         _lastLoadedCode = _searchKey;
         _lastCheckIn = s.checkIn;
         _lastCheckOut = s.checkOut;
@@ -196,6 +197,12 @@ class _HotelResultsViewState extends State<HotelResultsView> {
     /// when they have not chosen one. A city suggestion carries no IATA code, so keying on the
     /// airport would answer Seoul with Manila.
     String get _searchKey => widget.hotelId ?? tripSearchStore.destination?.id ?? tripSearchStore.airportCode;
+
+    /// What the place searched is called in the language being shown.
+    String _placeName(AppLocalizations t) {
+        final place = tripSearchStore.destination;
+        return place == null ? tripSearchStore.destinationLabel : destinationLabel(t, place);
+    }
 
     /// The catalog also holds properties still awaiting a supplier rate. Only priced
     /// stays belong in the results, including pins, counts and the price filter.
@@ -381,7 +388,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                                     title: t.search_v2_noAccommodations,
                                     lines: [
                                         if (widget.hotelId != null && _pricedStays.isEmpty) t.property_rooms_noRooms
-                                        else t.mobile_hotels_noneFoundIn(widget.hotelName ?? s.destinationLabel),
+                                        else t.mobile_hotels_noneFoundIn(widget.hotelName ?? _placeName(t)),
                                         t.hotels_results_noMatchHint,
                                     ],
                                     // V2 offers to clear the filters when they are what emptied
@@ -402,7 +409,7 @@ class _HotelResultsViewState extends State<HotelResultsView> {
                             child: SafeArea(
                                 bottom: false,
                                 child: StayTopBar(
-                                    query: widget.hotelName ?? _namedHotel?.name ?? s.destinationLabel,
+                                    query: widget.hotelName ?? _namedHotel?.name ?? _placeName(t),
                                     // V2's StayEditor label: the nights and who is coming, as
                                     // one control for the two questions the landing asked.
                                     dateLabel: '${formatDateRange(s.checkIn, s.checkOut)}'

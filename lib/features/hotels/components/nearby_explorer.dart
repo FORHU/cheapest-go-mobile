@@ -394,7 +394,7 @@ class _PoiPhoto extends StatelessWidget {
                         child: Padding(
                             padding: const EdgeInsets.fromLTRB(8, 10, 8, 5),
                             child: Text(
-                                '${place.photoCredit} · Google',
+                                AppLocalizations.of(context)!.photoCredit_google(place.photoCredit!),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(

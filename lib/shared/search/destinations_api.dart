@@ -28,6 +28,7 @@ class DestinationSuggestion {
         this.canonicalCity,
         this.districtName,
         this.placeId,
+        this.startsNearby = false,
     });
 
     /// What the search is pointed at afterwards. For an airport this is its IATA code.
@@ -52,6 +53,10 @@ class DestinationSuggestion {
     final String? districtName;
     // Only autocomplete supplies a provider ID. Trending and curated city names do not.
     final String? placeId;
+
+    /// The supplier files nothing under this place's own name, so its stays are found by searching
+    /// around the point from the start. Only V2's Siargao page asks for it.
+    final bool startsNearby;
 
     String? get searchRung => rung ?? switch (kind) {
         DestinationKind.city => 'city',
