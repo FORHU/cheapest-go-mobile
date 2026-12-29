@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cheapest_go_mobile/app/theme/app_theme.dart';
 import 'package:cheapest_go_mobile/features/auth/stores/auth_store.dart';
+import 'package:cheapest_go_mobile/features/golf/api/golf_api.dart';
 import 'package:cheapest_go_mobile/features/hotels/api/checkout_api.dart';
 import 'package:cheapest_go_mobile/shared/payments/payment_gateway.dart';
 import 'package:cheapest_go_mobile/shared/lib/http.dart';
@@ -11,6 +12,7 @@ import 'package:cheapest_go_mobile/shared/stores/bookings_store.dart';
 import 'package:cheapest_go_mobile/shared/stores/trip_search_store.dart';
 
 import '../test_helpers.dart';
+import 'golf/golf_fakes.dart';
 import 'checkout_fakes.dart';
 
 void main() {
@@ -293,27 +295,9 @@ void main() {
     expect(bookingsStore.all.length, before);
   });
 
-  testWidgets('golf: pick a tee time and book it for three players', (tester) async {
-    final before = bookingsStore.all.length;
-    await pumpApp(tester, location: '/golf');
-
-    expect(find.text('Bayshore Links'), findsOneWidget);
-    await tester.tap(find.text('6:40 AM'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More players'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Book tee time · ₱18,600'));
-    await tester.pumpAndSettle();
-
-    expect(bookingsStore.all.length, before + 1);
-    final booking = bookingsStore.all.last;
-    expect(booking.kind, BookingKind.teeTime);
-    expect(booking.total, 18600);
-    expect(booking.when, endsWith('6:40 AM'));
-  });
-
   // Reached from Home rather than a tab since #36; Home still links here.
   testWidgets('Stay & Play switches between hotels and golf', (tester) async {
+    golfApi = FakeGolfApi();
     await pumpApp(tester, location: '/stay');
     await tester.pumpAndSettle();
     // Read from the list. Mock stays carry no coordinates, so there is no map to draw and
@@ -325,7 +309,7 @@ void main() {
 
     await tester.tap(find.text('Golf'));
     await tester.pumpAndSettle();
-    expect(find.text('Bayshore Links'), findsOneWidget);
+    expect(find.text('Bayshore Links'), findsWidgets);
   });
 
   testWidgets('a result card opens that property', (tester) async {

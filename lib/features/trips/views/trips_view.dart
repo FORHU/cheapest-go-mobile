@@ -357,7 +357,10 @@ class _Results extends StatelessWidget {
                         padding: const EdgeInsets.only(bottom: 14),
                         child: BookingCard(
                             booking: booking,
-                            onOpen: () => context.push('/trips/${booking.id}'),
+                            // Golf has a page of its own, where it is cancelled and its receipt kept.
+                            onOpen: () => context.push(booking is GolfTeeTimeBooking
+                                ? '/golf/bookings/${booking.reference}'
+                                : '/trips/${booking.id}'),
                             // The e-ticket lives on the detail screen, beside the passenger
                             // and the ticket number it belongs to.
                             onETicket: () => context.push('/trips/${booking.id}'),

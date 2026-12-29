@@ -35,6 +35,10 @@ import 'package:cheapest_go_mobile/features/flights/lib/flight_search_query.dart
 import 'package:cheapest_go_mobile/features/flights/views/flight_checkout_view.dart';
 import 'package:cheapest_go_mobile/features/flights/views/flight_search_view.dart';
 import 'package:cheapest_go_mobile/shared/stores/trip_search_store.dart';
+import 'package:cheapest_go_mobile/features/golf/lib/golf_rules.dart';
+import 'package:cheapest_go_mobile/features/golf/views/golf_book_view.dart';
+import 'package:cheapest_go_mobile/features/golf/views/golf_booking_view.dart';
+import 'package:cheapest_go_mobile/features/golf/views/golf_course_view.dart';
 import 'package:cheapest_go_mobile/features/golf/views/golf_view.dart';
 import 'package:cheapest_go_mobile/features/home/views/home_view.dart';
 import 'package:cheapest_go_mobile/features/hotels/views/booking_status_view.dart';
@@ -49,6 +53,15 @@ import 'package:cheapest_go_mobile/features/trips/views/booking_detail_view.dart
 import 'package:cheapest_go_mobile/features/trips/views/invoice_view.dart';
 import 'package:cheapest_go_mobile/features/trips/views/travel_document_view.dart';
 import 'package:cheapest_go_mobile/features/trips/views/trips_view.dart';
+
+/// Opens the support chat with [draft] in its box. The chat is there only for a signed-in account.
+void _askTeam(BuildContext context, String draft) {
+  if (!authStore.isAuthenticated) {
+    context.push('/login');
+    return;
+  }
+  supportChatStore.requestOpen(draft: draft);
+}
 
 /// FAOS `app/` layer: routes and the tab shell.
 /// [gate] is what stands between a launch and the app. On in every build; a widget test that
@@ -154,7 +167,46 @@ GoRouter createAppRouter({bool gate = true}) => GoRouter(
         GoRoute(
           path: '/golf',
           redirect: (_, _) => golfVisible ? null : '/',
-          builder: (_, _) => const Scaffold(body: GolfView()),
+          builder: (_, state) => Scaffold(body: GolfView(country: state.uri.queryParameters['country'])),
+          routes: [
+            GoRoute(
+              path: 'bookings/:reference',
+              builder: (context, state) => GolfBookingView(
+                reference: state.pathParameters['reference']!,
+                onAskTeam: (draft) => _askTeam(context, draft),
+              ),
+            ),
+            GoRoute(
+              path: ':slug',
+              builder: (context, state) => GolfCourseView(
+                slug: state.pathParameters['slug']!,
+                date: state.uri.queryParameters['date'],
+                players: int.tryParse(state.uri.queryParameters['players'] ?? '') ?? 2,
+                onAskTeam: (draft) => _askTeam(context, draft),
+              ),
+              routes: [
+                GoRoute(
+                  path: 'book',
+                  redirect: (_, state) =>
+                      state.uri.queryParameters['teeTime'] == null ? '/golf/${state.pathParameters['slug']}' : null,
+                  builder: (context, state) => ListenableBuilder(
+                    listenable: authStore,
+                    builder: (context, _) => GolfBookView(
+                      slug: state.pathParameters['slug']!,
+                      teeTimeId: state.uri.queryParameters['teeTime']!,
+                      players: (int.tryParse(state.uri.queryParameters['players'] ?? '') ?? 2).clamp(1, 4),
+                      date: state.uri.queryParameters['date'],
+                      extras: parseExtras(state.uri.queryParameters['extras']),
+                      signedIn: authStore.isAuthenticated,
+                      leadName: authStore.user?.fullName ?? '',
+                      email: authStore.user?.email,
+                      onSignIn: () => context.push('/login'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
         GoRoute(
           path: '/profile',

@@ -4,5 +4,5 @@
 const Map<String, Object> featureManifest = {
   'name': 'golf',
   'dependsOn': <String>[],
-  'exposes': <String>['GolfView'],
+  'exposes': <String>['GolfView', 'GolfCourseView', 'GolfBookView', 'GolfBookingView'],
 };

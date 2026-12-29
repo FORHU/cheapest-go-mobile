@@ -358,21 +358,6 @@ const _templateLocale = 'en';
 /// belongs in V2 first — this prefix is for closing a gap, not for owning copy.
 const Set<String> _locallyOwnedPrefixes = {'onboarding_', 'tip_', 'mobile_'};
 
-/// Golf is on sandbox: demo courses, test payments, not sold on the live website. So nothing new
-/// for golf goes to this app's `main`, wording included. A golf key V2 has added since the app
-/// last carried any is left out here; the ones the hidden demo screens already read stay. Take
-/// this out in the pull request that puts golf on sale.
-final _golfKey = RegExp(r'^(golf_|search_golf_|landing_journey_stages_golf_|'
-    r'search_steps_(askCourse|course|nextPlayers|searchTeeTimes)$)');
-
-/// Drops the golf copy the ARB on disk does not already hold.
-void _holdBackNewGolf(Map<String, String> flat, String path) {
-    final file = File(path);
-    if (!file.existsSync()) return;
-    final existing = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-    flat.removeWhere((key, _) => _golfKey.hasMatch(key) && !existing.containsKey(key));
-}
-
 /// Carries the locally-owned keys from the ARB already on disk into the one about to replace
 /// it, so a rebuild does not delete the strings V2 was never going to supply.
 void _carryLocalKeys(Map<String, dynamic> rebuilt, String path) {
@@ -419,8 +404,6 @@ Map<String, String> _arbFiles(Directory v2) {
             skippedRich = rich.length;
             skippedLists = lists.length;
         }
-
-        _holdBackNewGolf(flat, 'lib/l10n/app_$locale.arb');
 
         final arb = <String, dynamic>{'@@locale': locale};
         for (final key in flat.keys.toList()..sort()) {

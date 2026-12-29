@@ -601,6 +601,11 @@
       "brand": {}
     }
   },
+  "@golf_booking_courseTime": {
+    "placeholders": {
+      "city": {}
+    }
+  },
   "@golf_booking_extraAdd": {
     "placeholders": {
       "name": {}
@@ -642,6 +647,11 @@
       "amount": {}
     }
   },
+  "@golf_booking_playerN": {
+    "placeholders": {
+      "n": {}
+    }
+  },
   "@golf_booking_refundNote": {
     "placeholders": {
       "amount": {}
@@ -662,6 +672,11 @@
       "deadline": {}
     }
   },
+  "@golf_booking_supportAsk": {
+    "placeholders": {
+      "reference": {}
+    }
+  },
   "@golf_booking_supportDraft": {
     "placeholders": {
       "reference": {}
@@ -672,6 +687,11 @@
       "count": {
         "type": "num"
       }
+    }
+  },
+  "@golf_booking_yourTime": {
+    "placeholders": {
+      "at": {}
     }
   },
   "@golf_count": {
@@ -699,6 +719,32 @@
       "country": {}
     }
   },
+  "@golf_faq_cancelA": {
+    "placeholders": {
+      "hours": {
+        "type": "num"
+      }
+    }
+  },
+  "@golf_glance_freeCancelDays": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "@golf_glance_freeCancelHours": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "@golf_glance_window": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "@golf_greenFeesFrom": {
     "placeholders": {
       "price": {}
@@ -719,6 +765,12 @@
       "n": {}
     }
   },
+  "@golf_photoAlt": {
+    "placeholders": {
+      "name": {},
+      "n": {}
+    }
+  },
   "@golf_teeTimes_draft": {
     "placeholders": {
       "count": {
@@ -728,6 +780,32 @@
       "date": {},
       "time": {},
       "city": {}
+    }
+  },
+  "@golf_teeTimes_freeCancelBy": {
+    "placeholders": {
+      "date": {},
+      "time": {}
+    }
+  },
+  "@golf_teeTimes_freeCancelHours": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "@golf_teeTimes_nextOpen": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "@golf_teeTimes_onePrice": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "price": {}
     }
   },
   "@golf_teeTimes_playerCount": {
@@ -744,6 +822,15 @@
       }
     }
   },
+  "@golf_teeTimes_requestDraft": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "course": {},
+      "date": {}
+    }
+  },
   "@golf_teeTimes_spotsLeft": {
     "placeholders": {
       "count": {}
@@ -756,6 +843,44 @@
       },
       "date": {},
       "time": {}
+    }
+  },
+  "@golf_teeTimes_timesCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "@golf_trip_flight": {
+    "placeholders": {
+      "airport": {}
+    }
+  },
+  "@golf_trip_flightDates": {
+    "placeholders": {
+      "origin": {},
+      "dates": {}
+    }
+  },
+  "@golf_trip_flightLine": {
+    "placeholders": {
+      "origin": {}
+    }
+  },
+  "@golf_trip_hotel": {
+    "placeholders": {
+      "city": {}
+    }
+  },
+  "@golf_trip_hotelDates": {
+    "placeholders": {
+      "dates": {}
+    }
+  },
+  "@golf_trip_hotelNearby": {
+    "placeholders": {
+      "city": {}
     }
   },
   "@guestFavorites_allFavoritesCount": {
@@ -1355,6 +1480,18 @@
     }
   },
   "@reviewsSection_verifiedReviewCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "@search_golf_closeMatches": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "@search_golf_courseCount": {
     "placeholders": {
       "count": {
         "type": "num"
@@ -2777,6 +2914,7 @@
   "golf_askSignIn": "Sign in to chat with our team about tee times.",
   "golf_askTeeTimes": "Ask about tee times",
   "golf_back": "Back",
+  "golf_booking_allBookings": "All your bookings",
   "golf_booking_backToCourse": "Back to the course",
   "golf_booking_cancelBooking": "Cancel booking",
   "golf_booking_cancelFailed": "We couldn’t cancel this just now, and nothing has changed. Please try again.",
@@ -2784,9 +2922,22 @@
   "golf_booking_cancelRequestNote": "Nothing has been charged. Cancelling releases the hold on your card and gives up these spots.",
   "golf_booking_cancelling": "Cancelling…",
   "golf_booking_confirmCancel": "Yes, cancel it",
+  "golf_booking_contactEmail": "Email for the confirmation",
+  "golf_booking_contactEmailHint": "We'll send the booking confirmation here.",
+  "golf_booking_contactEmailRequired": "Enter an email address for the booking confirmation.",
   "golf_booking_contactSupport": "Contact support",
   "golf_booking_continue": "Continue to payment",
+  "golf_booking_courseTime": "{city} time",
   "golf_booking_date": "Date",
+  "golf_booking_dialCode": "Country code",
+  "golf_booking_documents_calendar": "Add to calendar",
+  "golf_booking_documents_help": "Ask us a question",
+  "golf_booking_documents_receipt": "Download receipt",
+  "golf_booking_documents_receiptError": "We couldn’t download your receipt. Please try again.",
+  "golf_booking_documents_receiptLater": "Your receipt will be here once the course confirms and your card is charged.",
+  "golf_booking_documents_receiptLoading": "Preparing receipt…",
+  "golf_booking_documents_receiptRefunded": "Download receipt (refunded)",
+  "golf_booking_documents_title": "Receipt and help",
   "golf_booking_email": "Email",
   "golf_booking_extraAdd": "Add one: {name}",
   "golf_booking_extraEach": "{price} each",
@@ -2816,10 +2967,19 @@
   "golf_booking_missingBody": "It may belong to another account. Check you’re signed in with the email you booked with.",
   "golf_booking_missingTitle": "We can’t find this booking",
   "golf_booking_noFreeCancel": "Free cancellation has already passed for this tee time, so once it’s confirmed it can’t be cancelled online.",
+  "golf_booking_otherPlayers": "Other players",
+  "golf_booking_otherPlayersHint": "Optional. Some courses ask for every name on their sheet.",
+  "golf_booking_otherPlayersLabel": "Other players",
   "golf_booking_payButton": "Request this tee time · {amount}",
   "golf_booking_payFailed": "Your card couldn’t be authorised. Please try again.",
   "golf_booking_paying": "Authorising your card…",
+  "golf_booking_phone": "Mobile number",
+  "golf_booking_phoneHint": "For the course and our team to reach you about this tee time.",
+  "golf_booking_phoneInvalid": "Please enter a phone number of 6 to 15 digits.",
+  "golf_booking_phoneLabel": "Phone",
+  "golf_booking_phoneRequired": "Please enter a mobile number.",
   "golf_booking_pickAnother": "Pick another time",
+  "golf_booking_playerN": "Player {n}",
   "golf_booking_players": "Players",
   "golf_booking_priceChanged": "The price of this tee time has just changed. Please check the new total before you continue.",
   "golf_booking_reference": "Reference",
@@ -2844,15 +3004,27 @@
   "golf_booking_status_notAnswered_title": "We couldn’t confirm this in time",
   "golf_booking_status_requested_body": "Your card is authorised, not charged. We’ll have an answer by {deadline}. If the course can’t take you, the hold is released and you pay nothing.",
   "golf_booking_status_requested_title": "We’re checking with the course",
+  "golf_booking_supportAsk": "Hi! I have a question about my golf booking {reference}.",
   "golf_booking_supportDraft": "Hi! I’d like to ask about changing my golf booking {reference}.",
   "golf_booking_time": "Tee time",
+  "golf_booking_timeline_authorised": "Card authorised",
+  "golf_booking_timeline_charged": "Card charged",
+  "golf_booking_timeline_courseConfirms": "Course confirms",
+  "golf_booking_timeline_state_current": "now",
+  "golf_booking_timeline_state_done": "done",
+  "golf_booking_timeline_state_upcoming": "to come",
+  "golf_booking_timeline_teeOff": "Tee off",
+  "golf_booking_timeline_title": "Where your booking is",
   "golf_booking_title": "Book your tee time",
   "golf_booking_tooFewSpots": "Only {count, plural, one {# spot is} other {# spots are}} left on this tee time. Nothing was charged.",
   "golf_booking_tooMany": "Too many attempts. Please wait a moment and try again.",
   "golf_booking_total": "Total",
   "golf_booking_unavailableBody": "It has been taken or closed since you picked it. Nothing was charged.",
   "golf_booking_unavailableTitle": "This tee time is no longer available",
+  "golf_booking_where_openMap": "Open in Google Maps",
+  "golf_booking_where_title": "Where to go",
   "golf_booking_yourBooking": "Your golf booking",
+  "golf_booking_yourTime": "{at} your time",
   "golf_breadcrumb": "Golf",
   "golf_count": "{count, plural, one {# course} other {# courses}}",
   "golf_countIn": "{count, plural, one {# course} other {# courses}} in {country}",
@@ -2864,8 +3036,31 @@
   "golf_errorBody": "Something went wrong on our side. Please try again.",
   "golf_errorTitle": "Golf courses didn't load",
   "golf_eyebrow": "Golf",
+  "golf_faq_cancelA": "Yes, free of charge up to {hours, plural, one {# hour} other {# hours}} before your tee time, from your booking's page. After that, talk to us in the support chat.",
+  "golf_faq_cancelNoneA": "Talk to us in the support chat and we'll ask the course for you.",
+  "golf_faq_cancelQ": "Can I cancel?",
+  "golf_faq_changeA": "Cancel while it's still free and book the new time, or ask our team in the support chat to change it for you.",
+  "golf_faq_changeQ": "Can I change the day or time?",
+  "golf_faq_chargedA": "Your card is authorised when you book, and charged only once the course confirms your tee time, within 48 hours at most. If the course can't take you, the hold is released and you're not charged.",
+  "golf_faq_chargedQ": "When is my card charged?",
+  "golf_faq_groupA": "A tee time takes up to four players. For a bigger group, book two tee times one after the other, or ask our team in the support chat.",
+  "golf_faq_groupQ": "Can more than four of us play?",
+  "golf_faq_title": "Questions before you book",
   "golf_filterLabel": "Filter by country",
   "golf_fromLabel": "Green fees from",
+  "golf_glance_charged": "Charged only once the course confirms",
+  "golf_glance_chargedLine": "Within 48 hours at most. If it can't take you, the hold is released.",
+  "golf_glance_freeCancelDays": "Free cancellation up to {count, plural, one {# day} other {# days}} before",
+  "golf_glance_freeCancelHours": "Free cancellation up to {count, plural, one {# hour} other {# hours}} before",
+  "golf_glance_freeCancelLine": "Cancel online before then for a full refund.",
+  "golf_glance_perPlayer": "A guide per player; tee times show the exact price.",
+  "golf_glance_window": "Tee times up to {count} days ahead",
+  "golf_glance_windowLine": "Pick a day, then a time for your group.",
+  "golf_goodToKnow_arrive": "Arrive about 30 minutes before your tee time to check in and warm up.",
+  "golf_goodToKnow_dress": "Most courses ask for a collared shirt and golf shoes, and no denim. Check with the course if you're unsure.",
+  "golf_goodToKnow_extras": "Caddies, carts and club hire can be added when you book, where the course offers them.",
+  "golf_goodToKnow_reference": "Bring your booking reference. The course has the lead player's name on its sheet.",
+  "golf_goodToKnow_title": "Good to know",
   "golf_greenFeesFrom": "Green fees from {price}",
   "golf_guidePrice": "A guide price per player. We confirm the exact fee when you ask about a tee time.",
   "golf_holes": "{holes} holes",
@@ -2873,11 +3068,15 @@
   "golf_metaTitle": "Golf courses",
   "golf_missingBody": "It may have been removed. See the courses we can arrange.",
   "golf_missingTitle": "This course isn't available",
+  "golf_openMap": "Open in Google Maps",
   "golf_par": "Par {par}",
   "golf_photo": "Photo {n}",
+  "golf_photoAlt": "{name}, photo {n}",
+  "golf_photosTitle": "Photos",
   "golf_retry": "Try again",
   "golf_seeAll": "See all courses",
   "golf_subtitle": "Courses our team can arrange play at. Pick one and ask us about tee times.",
+  "golf_teeTimes_anyDay": "any day that suits",
   "golf_teeTimes_askThis": "Ask about this tee time",
   "golf_teeTimes_book": "Book",
   "golf_teeTimes_chargedAfter": "Your card is only charged once the course confirms.",
@@ -2885,23 +3084,49 @@
   "golf_teeTimes_draft": "Hi! I'd like to play {course} on {date} at {time} ({city} time) for {count, plural, one {# player} other {# players}}. Is it available?",
   "golf_teeTimes_earlierDays": "Earlier days",
   "golf_teeTimes_earlierTimes": "Earlier times",
+  "golf_teeTimes_freeCancelBy": "Free cancellation until {date}, {time}",
+  "golf_teeTimes_freeCancelHours": "Free cancellation up to {count, plural, one {# hour} other {# hours}} before your tee time.",
   "golf_teeTimes_justGone": "That time has just gone. Please pick another.",
   "golf_teeTimes_laterDays": "Later days",
   "golf_teeTimes_laterTimes": "Later times",
   "golf_teeTimes_loadError": "Tee times didn't load.",
+  "golf_teeTimes_lowest": "Lowest",
   "golf_teeTimes_nextMonth": "Next month",
+  "golf_teeTimes_nextOpen": "Next tee times: {date}",
+  "golf_teeTimes_noTimesThatDay": "no tee times",
   "golf_teeTimes_none": "No tee times left on this day. Try another date.",
+  "golf_teeTimes_noneListed": "No tee times are listed at this course right now.",
+  "golf_teeTimes_onePrice": "{price} per player, all in, for {count, plural, one {# player} other {# players}}. Same price at every time.",
+  "golf_teeTimes_period_afternoon": "Afternoon",
+  "golf_teeTimes_period_morning": "Morning",
+  "golf_teeTimes_period_twilight": "Twilight",
   "golf_teeTimes_pickHint": "Pick a time to book it.",
   "golf_teeTimes_playerCount": "{count, plural, one {# player} other {# players}}",
   "golf_teeTimes_players": "Players",
   "golf_teeTimes_prevMonth": "Previous month",
   "golf_teeTimes_priceNote": "All-in price per player for {count, plural, one {# player} other {# players}}, service fee included. It changes with the size of the party.",
   "golf_teeTimes_priceOnRequest": "Price on request",
+  "golf_teeTimes_request": "Request a tee time",
+  "golf_teeTimes_requestDraft": "Hi! I'd like to play {course} on {date} for {count, plural, one {# player} other {# players}}. Can you find me a tee time?",
+  "golf_teeTimes_requestLead": "Want another day or time? Our team can ask the course for you.",
   "golf_teeTimes_spotsLeft": "{count} left",
   "golf_teeTimes_summary": "{date} · {time} · {count, plural, one {# player} other {# players}}",
+  "golf_teeTimes_timesCount": "{count, plural, one {# time} other {# times}}",
   "golf_teeTimes_title": "Book a tee time",
   "golf_teeTimes_total": "Total",
+  "golf_teeTimes_yourRound": "Your round",
   "golf_title": "Golf courses",
+  "golf_trip_flight": "Fly to {airport}",
+  "golf_trip_flightCta": "See flights",
+  "golf_trip_flightDates": "From {origin}, {dates}",
+  "golf_trip_flightLine": "From {origin}",
+  "golf_trip_hotel": "Stay near {city}",
+  "golf_trip_hotelCta": "See hotels",
+  "golf_trip_hotelDates": "{dates}, the night before and after your round",
+  "golf_trip_hotelLine": "Hotels close to the course",
+  "golf_trip_hotelNearby": "Stay in {city}, near the course",
+  "golf_trip_lead": "Everything for the round, in one place.",
+  "golf_trip_title": "Make it a golf trip",
   "guestFavorites_allFavoritesCount": "All {count} favorites",
   "guestFavorites_collapse": "Collapse ↑",
   "guestFavorites_headerHighlight": "Favorites",
@@ -4105,6 +4330,8 @@
   "search_freeCancel": "Free cancel",
   "search_golf_allCourses": "All courses →",
   "search_golf_anyDayNote": "Leave it open and the course shows its first day with a tee time.",
+  "search_golf_closeMatches": "Close matches for “{query}”",
+  "search_golf_courseCount": "{count, plural, one {# course} other {# courses}}",
   "search_golf_courses": "Courses",
   "search_golf_fewer": "Fewer players",
   "search_golf_findCourse": "Search courses, cities, countries…",
@@ -4114,6 +4341,7 @@
   "search_golf_noMatch": "No course matches “{query}”.",
   "search_golf_none": "No courses are open for booking yet.",
   "search_golf_whenPlay": "When do you want to play?",
+  "search_golf_whereWePlay": "Where you can play",
   "search_hotels": "Hotels",
   "search_hotelsPlaceholder": "Search for hotels",
   "search_listView": "List View",
@@ -4168,6 +4396,7 @@
   "search_results_starSuffix": "{stars} stars",
   "search_results_whereTo": "Where to?",
   "search_roundTrip": "Round-trip",
+  "search_steps_askCourse": "Where do you want to play?",
   "search_steps_askFrom": "Where are you flying from?",
   "search_steps_askStay": "Where do you want to stay?",
   "search_steps_askStayDates": "When are you staying?",
@@ -4175,6 +4404,7 @@
   "search_steps_askTrip": "What kind of trip is it?",
   "search_steps_back": "Back",
   "search_steps_change": "Change",
+  "search_steps_course": "Course",
   "search_steps_datesOptional": "Optional — skip it and we'll pick dates for you.",
   "search_steps_enterHintAirport": "Press Enter to pick the highlighted airport",
   "search_steps_enterHintPlace": "Press Enter to pick the highlighted place",
@@ -4189,6 +4419,7 @@
   "search_steps_nextDestination": "Next: destination",
   "search_steps_nextGuests": "Next: guests",
   "search_steps_nextOrigin": "Next: departure",
+  "search_steps_nextPlayers": "Next: players",
   "search_steps_nextTravellers": "Next: travellers",
   "search_steps_noPlaceMatch": "No places match “{query}”",
   "search_steps_oneWayNote": "Just the flight there",
@@ -4199,6 +4430,7 @@
   "search_steps_roundTripNote": "There and back, with a return date",
   "search_steps_searchFlights": "Search flights",
   "search_steps_searchStays": "Search stays",
+  "search_steps_searchTeeTimes": "Find tee times",
   "search_steps_selected": "{name} selected",
   "search_steps_to": "To",
   "search_steps_trip": "Trip",
