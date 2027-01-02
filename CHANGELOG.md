@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.12.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.11.0...cheapest_go_mobile-v1.12.0) (2026-12-23)
+
+
+### Features
+
+* **account:** price alerts, saved flights, My Account tabs and Register parity ([424a846](https://github.com/FORHU/cheapest-go-mobile/commit/424a84679333cdcb320c48c3c1a9cbf8417d54e0))
+* **checkout:** bring the hotel checkout and confirmation up to V2 ([12b4081](https://github.com/FORHU/cheapest-go-mobile/commit/12b408179fdf3e30d68e70c3d306185e79e97b7f))
+* **discovery:** trip recommendations, deals page, destination pages ([560abda](https://github.com/FORHU/cheapest-go-mobile/commit/560abdaa78ddb5bdd7c9f66fe59e23ad24115b87))
+* **search:** home airport, popular airports, tile prices, typed price filters, property FAQ ([ce1e039](https://github.com/FORHU/cheapest-go-mobile/commit/ce1e039de7601e28bc0e72bc80f61765996c780a))
+* **trips:** cancel a stay or a flight from Trips, refund quoted first ([230f57f](https://github.com/FORHU/cheapest-go-mobile/commit/230f57fff3b79b69b362a0c09285204167bebc6e))
+
+
+### Bug Fixes
+
+* **home:** leave the "from" prices off the stay tiles ([b7922d6](https://github.com/FORHU/cheapest-go-mobile/commit/b7922d627b0acfcdbf976579778f378fb6a3a9f9))
+* report every client failure, not one in ten ([07b0a75](https://github.com/FORHU/cheapest-go-mobile/commit/07b0a750cd4963888c9ec6379ffa2d6118407f42))
+* report every client failure, not one in ten ([4a17d46](https://github.com/FORHU/cheapest-go-mobile/commit/4a17d46ff6966fd979bd0754c860be9c6abb815b))
+
 ## [1.11.0](https://github.com/FORHU/cheapest-go-mobile/compare/cheapest_go_mobile-v1.10.0...cheapest_go_mobile-v1.11.0) (2026-12-17)
 
 
